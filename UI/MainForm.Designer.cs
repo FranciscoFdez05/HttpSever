@@ -29,23 +29,21 @@ namespace HttpServer.UI
         private void InitializeComponent()
         {
             components = new System.ComponentModel.Container();
-            panelCabecera = new Panel();
             labelEstado = new Label();
-            labelSubtitulo = new Label();
-            labelTitulo = new Label();
-            pictureBoxLogo = new PictureBox();
             tablaPrincipal = new TableLayoutPanel();
-            grupoConfiguracion = new Tarjeta();
+            grupoConfiguracion = new GroupBox();
             tablaConfiguracion = new TableLayoutPanel();
             labelArchivo = new Label();
             textBoxArchivo = new TextBox();
             btnExaminar = new Button();
             labelPuerto = new Label();
-            numericPuerto = new NumericUpDown();
-            panelBotonesServidor = new FlowLayoutPanel();
+            panelPuerto = new FlowLayoutPanel();
+            campoPuerto = new CampoPuerto();
+            checkPuertoAutomatico = new CheckBox();
+            panelBotonesServidor = new TableLayoutPanel();
             btnIniciar = new Button();
             btnDetener = new Button();
-            grupoComando = new Tarjeta();
+            grupoComando = new GroupBox();
             tablaComando = new TableLayoutPanel();
             labelDireccion = new Label();
             comboDireccion = new ComboBox();
@@ -54,7 +52,9 @@ namespace HttpServer.UI
             textBoxComando = new TextBox();
             btnCopiar = new Button();
             btnAbrir = new Button();
-            grupoRegistro = new Tarjeta();
+            btnQr = new Button();
+            grupoRegistro = new GroupBox();
+            panelBordeRegistro = new Panel();
             panelRegistro = new Panel();
             richTextBoxRegistro = new RichTextBox();
             menuRegistro = new ContextMenuStrip(components);
@@ -69,76 +69,31 @@ namespace HttpServer.UI
             statusVersion = new ToolStripStatusLabel();
             timerEstadisticas = new System.Windows.Forms.Timer(components);
             toolTip = new ToolTip(components);
-            panelCabecera.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)pictureBoxLogo).BeginInit();
             tablaPrincipal.SuspendLayout();
             grupoConfiguracion.SuspendLayout();
             tablaConfiguracion.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)numericPuerto).BeginInit();
+            panelPuerto.SuspendLayout();
             panelBotonesServidor.SuspendLayout();
             grupoComando.SuspendLayout();
             tablaComando.SuspendLayout();
             grupoRegistro.SuspendLayout();
+            panelBordeRegistro.SuspendLayout();
             panelRegistro.SuspendLayout();
             menuRegistro.SuspendLayout();
             barraEstado.SuspendLayout();
             SuspendLayout();
             //
-            // panelCabecera
-            //
-            panelCabecera.BackColor = Color.FromArgb(15, 23, 42);
-            panelCabecera.Controls.Add(labelEstado);
-            panelCabecera.Controls.Add(labelSubtitulo);
-            panelCabecera.Controls.Add(labelTitulo);
-            panelCabecera.Controls.Add(pictureBoxLogo);
-            panelCabecera.Dock = DockStyle.Top;
-            panelCabecera.Location = new Point(0, 0);
-            panelCabecera.Name = "panelCabecera";
-            panelCabecera.Size = new Size(684, 76);
-            panelCabecera.TabIndex = 0;
-            panelCabecera.Paint += panelCabecera_Paint;
-            //
             // labelEstado
             //
-            labelEstado.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            labelEstado.Font = new Font("Segoe UI Semibold", 10.5F, FontStyle.Bold);
-            labelEstado.ForeColor = Color.FromArgb(148, 163, 184);
-            labelEstado.Location = new Point(424, 26);
+            labelEstado.Anchor = AnchorStyles.Right;
+            labelEstado.AutoSize = true;
+            tablaConfiguracion.SetColumnSpan(labelEstado, 2);
+            labelEstado.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            labelEstado.Location = new Point(560, 42);
             labelEstado.Name = "labelEstado";
-            labelEstado.Size = new Size(244, 24);
-            labelEstado.TabIndex = 3;
-            labelEstado.Text = "● Detenido";
-            labelEstado.TextAlign = ContentAlignment.MiddleRight;
-            //
-            // labelSubtitulo
-            //
-            labelSubtitulo.AutoSize = true;
-            labelSubtitulo.ForeColor = Color.FromArgb(148, 163, 184);
-            labelSubtitulo.Location = new Point(77, 44);
-            labelSubtitulo.Name = "labelSubtitulo";
-            labelSubtitulo.Size = new Size(229, 17);
-            labelSubtitulo.TabIndex = 2;
-            labelSubtitulo.Text = "Comparte archivos en tu red local";
-            //
-            // labelTitulo
-            //
-            labelTitulo.AutoSize = true;
-            labelTitulo.Font = new Font("Segoe UI Semibold", 15.75F, FontStyle.Bold);
-            labelTitulo.ForeColor = Color.White;
-            labelTitulo.Location = new Point(74, 12);
-            labelTitulo.Name = "labelTitulo";
-            labelTitulo.Size = new Size(122, 30);
-            labelTitulo.TabIndex = 1;
-            labelTitulo.Text = "HttpServer";
-            //
-            // pictureBoxLogo
-            //
-            pictureBoxLogo.Location = new Point(16, 14);
-            pictureBoxLogo.Name = "pictureBoxLogo";
-            pictureBoxLogo.Size = new Size(48, 48);
-            pictureBoxLogo.SizeMode = PictureBoxSizeMode.Zoom;
-            pictureBoxLogo.TabIndex = 0;
-            pictureBoxLogo.TabStop = false;
+            labelEstado.Size = new Size(66, 15);
+            labelEstado.TabIndex = 5;
+            labelEstado.Text = "Detenido";
             //
             // tablaPrincipal
             //
@@ -148,9 +103,9 @@ namespace HttpServer.UI
             tablaPrincipal.Controls.Add(grupoComando, 0, 1);
             tablaPrincipal.Controls.Add(grupoRegistro, 0, 2);
             tablaPrincipal.Dock = DockStyle.Fill;
-            tablaPrincipal.Location = new Point(0, 76);
+            tablaPrincipal.Location = new Point(0, 0);
             tablaPrincipal.Name = "tablaPrincipal";
-            tablaPrincipal.Padding = new Padding(14);
+            tablaPrincipal.Padding = new Padding(12, 10, 12, 10);
             tablaPrincipal.RowCount = 3;
             tablaPrincipal.RowStyles.Add(new RowStyle());
             tablaPrincipal.RowStyles.Add(new RowStyle());
@@ -164,26 +119,30 @@ namespace HttpServer.UI
             grupoConfiguracion.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             grupoConfiguracion.Controls.Add(tablaConfiguracion);
             grupoConfiguracion.Dock = DockStyle.Fill;
-            grupoConfiguracion.Margin = new Padding(0, 0, 0, 12);
+            grupoConfiguracion.Margin = new Padding(0, 0, 0, 10);
             grupoConfiguracion.Location = new Point(12, 12);
             grupoConfiguracion.Name = "grupoConfiguracion";
-            grupoConfiguracion.Padding = new Padding(14, 40, 14, 14);
+            grupoConfiguracion.Padding = new Padding(9, 6, 9, 9);
             grupoConfiguracion.Size = new Size(660, 145);
             grupoConfiguracion.TabIndex = 0;
+            grupoConfiguracion.TabStop = false;
             grupoConfiguracion.Text = "Servidor";
             //
             // tablaConfiguracion
             //
             tablaConfiguracion.AutoSize = true;
-            tablaConfiguracion.ColumnCount = 3;
+            tablaConfiguracion.ColumnCount = 4;
+            tablaConfiguracion.ColumnStyles.Add(new ColumnStyle());
             tablaConfiguracion.ColumnStyles.Add(new ColumnStyle());
             tablaConfiguracion.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             tablaConfiguracion.ColumnStyles.Add(new ColumnStyle());
             tablaConfiguracion.Controls.Add(labelArchivo, 0, 0);
             tablaConfiguracion.Controls.Add(textBoxArchivo, 1, 0);
-            tablaConfiguracion.Controls.Add(btnExaminar, 2, 0);
+            tablaConfiguracion.Controls.Add(btnExaminar, 3, 0);
+            tablaConfiguracion.SetColumnSpan(textBoxArchivo, 2);
             tablaConfiguracion.Controls.Add(labelPuerto, 0, 1);
-            tablaConfiguracion.Controls.Add(numericPuerto, 1, 1);
+            tablaConfiguracion.Controls.Add(panelPuerto, 1, 1);
+            tablaConfiguracion.Controls.Add(labelEstado, 2, 1);
             tablaConfiguracion.Controls.Add(panelBotonesServidor, 0, 2);
             tablaConfiguracion.Dock = DockStyle.Fill;
             tablaConfiguracion.Location = new Point(9, 24);
@@ -199,7 +158,6 @@ namespace HttpServer.UI
             //
             labelArchivo.Anchor = AnchorStyles.Left;
             labelArchivo.AutoSize = true;
-            labelArchivo.ForeColor = Color.FromArgb(71, 85, 105);
             labelArchivo.Location = new Point(3, 9);
             labelArchivo.Name = "labelArchivo";
             labelArchivo.Size = new Size(56, 17);
@@ -209,107 +167,113 @@ namespace HttpServer.UI
             // textBoxArchivo
             //
             textBoxArchivo.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            textBoxArchivo.BackColor = Color.FromArgb(248, 250, 252);
-            textBoxArchivo.ForeColor = Color.FromArgb(30, 41, 59);
             textBoxArchivo.Location = new Point(65, 5);
             textBoxArchivo.Name = "textBoxArchivo";
             textBoxArchivo.PlaceholderText = "Selecciona un archivo o arrástralo a la ventana";
             textBoxArchivo.ReadOnly = true;
             textBoxArchivo.Size = new Size(458, 25);
             textBoxArchivo.TabIndex = 1;
+            textBoxArchivo.TabStop = false;
             //
             // btnExaminar
             //
-            btnExaminar.AutoSize = true;
-            btnExaminar.BackColor = Color.White;
-            btnExaminar.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
-            btnExaminar.FlatAppearance.MouseDownBackColor = Color.FromArgb(226, 232, 240);
-            btnExaminar.FlatAppearance.MouseOverBackColor = Color.FromArgb(241, 245, 249);
-            btnExaminar.FlatStyle = FlatStyle.Flat;
-            btnExaminar.ForeColor = Color.FromArgb(30, 41, 59);
             btnExaminar.Location = new Point(529, 3);
-            btnExaminar.MinimumSize = new Size(110, 30);
             btnExaminar.Name = "btnExaminar";
-            btnExaminar.Size = new Size(110, 30);
+            btnExaminar.Size = new Size(100, 27);
             btnExaminar.TabIndex = 2;
             btnExaminar.Text = "Examinar…";
             toolTip.SetToolTip(btnExaminar, "Elegir el archivo que se va a compartir");
-            btnExaminar.UseVisualStyleBackColor = false;
+            btnExaminar.UseVisualStyleBackColor = true;
             btnExaminar.Click += btnExaminar_Click;
             //
             // labelPuerto
             //
             labelPuerto.Anchor = AnchorStyles.Left;
             labelPuerto.AutoSize = true;
-            labelPuerto.ForeColor = Color.FromArgb(71, 85, 105);
             labelPuerto.Location = new Point(3, 42);
             labelPuerto.Name = "labelPuerto";
             labelPuerto.Size = new Size(47, 17);
             labelPuerto.TabIndex = 3;
             labelPuerto.Text = "Puerto";
             //
-            // numericPuerto
+            // panelPuerto
             //
-            numericPuerto.Anchor = AnchorStyles.Left;
-            numericPuerto.Location = new Point(65, 39);
-            numericPuerto.Maximum = new decimal(new int[] { 65535, 0, 0, 0 });
-            numericPuerto.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
-            numericPuerto.Name = "numericPuerto";
-            numericPuerto.Size = new Size(100, 25);
-            numericPuerto.TabIndex = 4;
-            numericPuerto.TextAlign = HorizontalAlignment.Right;
-            toolTip.SetToolTip(numericPuerto, "Puerto TCP en el que escuchará el servidor (1-65535)");
-            numericPuerto.Value = new decimal(new int[] { 8080, 0, 0, 0 });
-            numericPuerto.ValueChanged += Opciones_Changed;
+            panelPuerto.Anchor = AnchorStyles.Left;
+            panelPuerto.AutoSize = true;
+            panelPuerto.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            panelPuerto.Controls.Add(campoPuerto);
+            panelPuerto.Controls.Add(checkPuertoAutomatico);
+            panelPuerto.Location = new Point(62, 36);
+            panelPuerto.Margin = new Padding(0);
+            panelPuerto.Name = "panelPuerto";
+            panelPuerto.Size = new Size(178, 29);
+            panelPuerto.TabIndex = 4;
+            panelPuerto.WrapContents = false;
+            //
+            // campoPuerto
+            //
+            campoPuerto.Anchor = AnchorStyles.Left;
+            campoPuerto.Location = new Point(3, 3);
+            campoPuerto.Name = "campoPuerto";
+            campoPuerto.Size = new Size(70, 23);
+            campoPuerto.TabIndex = 0;
+            toolTip.SetToolTip(campoPuerto, "Puerto TCP en el que escuchará el servidor (1-65535)");
+            campoPuerto.TextChanged += Opciones_Changed;
+            //
+            // checkPuertoAutomatico
+            //
+            checkPuertoAutomatico.Anchor = AnchorStyles.Left;
+            checkPuertoAutomatico.AutoSize = true;
+            checkPuertoAutomatico.Location = new Point(82, 5);
+            checkPuertoAutomatico.Margin = new Padding(6, 3, 3, 3);
+            checkPuertoAutomatico.Name = "checkPuertoAutomatico";
+            checkPuertoAutomatico.Size = new Size(88, 19);
+            checkPuertoAutomatico.TabIndex = 1;
+            checkPuertoAutomatico.Text = "Automático";
+            toolTip.SetToolTip(checkPuertoAutomatico, $"Buscar un puerto libre a partir del {Core.Configuracion.PuertoBase}");
+            checkPuertoAutomatico.UseVisualStyleBackColor = true;
+            checkPuertoAutomatico.CheckedChanged += checkPuertoAutomatico_CheckedChanged;
             //
             // panelBotonesServidor
             //
             panelBotonesServidor.AutoSize = true;
-            tablaConfiguracion.SetColumnSpan(panelBotonesServidor, 3);
-            panelBotonesServidor.Controls.Add(btnIniciar);
-            panelBotonesServidor.Controls.Add(btnDetener);
+            tablaConfiguracion.SetColumnSpan(panelBotonesServidor, 4);
+            panelBotonesServidor.ColumnCount = 2;
+            panelBotonesServidor.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            panelBotonesServidor.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            panelBotonesServidor.Controls.Add(btnIniciar, 0, 0);
+            panelBotonesServidor.Controls.Add(btnDetener, 1, 0);
+            panelBotonesServidor.Dock = DockStyle.Fill;
             panelBotonesServidor.Location = new Point(0, 70);
             panelBotonesServidor.Margin = new Padding(0, 3, 0, 0);
             panelBotonesServidor.Name = "panelBotonesServidor";
+            panelBotonesServidor.RowCount = 1;
+            panelBotonesServidor.RowStyles.Add(new RowStyle());
             panelBotonesServidor.Size = new Size(344, 42);
-            panelBotonesServidor.TabIndex = 5;
+            panelBotonesServidor.TabIndex = 6;
             //
             // btnIniciar
             //
-            btnIniciar.BackColor = Color.FromArgb(37, 99, 235);
-            btnIniciar.FlatAppearance.BorderSize = 0;
-            btnIniciar.FlatAppearance.MouseDownBackColor = Color.FromArgb(30, 64, 175);
-            btnIniciar.FlatAppearance.MouseOverBackColor = Color.FromArgb(29, 78, 216);
-            btnIniciar.FlatStyle = FlatStyle.Flat;
-            btnIniciar.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
-            btnIniciar.ForeColor = Color.White;
+            btnIniciar.Dock = DockStyle.Fill;
             btnIniciar.Location = new Point(3, 3);
             btnIniciar.Name = "btnIniciar";
-            btnIniciar.Size = new Size(166, 36);
+            btnIniciar.Size = new Size(306, 30);
             btnIniciar.TabIndex = 0;
-            btnIniciar.Text = "▶  Iniciar servidor";
+            btnIniciar.Text = "Iniciar servidor";
             toolTip.SetToolTip(btnIniciar, "Publicar el archivo en el puerto indicado");
-            btnIniciar.UseVisualStyleBackColor = false;
-            btnIniciar.EnabledChanged += BotonPlano_EnabledChanged;
+            btnIniciar.UseVisualStyleBackColor = true;
             btnIniciar.Click += btnIniciar_Click;
             //
             // btnDetener
             //
-            btnDetener.BackColor = Color.FromArgb(220, 38, 38);
-            btnDetener.FlatAppearance.BorderSize = 0;
-            btnDetener.FlatAppearance.MouseDownBackColor = Color.FromArgb(153, 27, 27);
-            btnDetener.FlatAppearance.MouseOverBackColor = Color.FromArgb(185, 28, 28);
-            btnDetener.FlatStyle = FlatStyle.Flat;
-            btnDetener.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
-            btnDetener.ForeColor = Color.White;
+            btnDetener.Dock = DockStyle.Fill;
             btnDetener.Location = new Point(175, 3);
             btnDetener.Name = "btnDetener";
-            btnDetener.Size = new Size(166, 36);
+            btnDetener.Size = new Size(306, 30);
             btnDetener.TabIndex = 1;
-            btnDetener.Text = "■  Detener servidor";
+            btnDetener.Text = "Detener servidor";
             toolTip.SetToolTip(btnDetener, "Dejar de publicar el archivo y cerrar las conexiones");
-            btnDetener.UseVisualStyleBackColor = false;
-            btnDetener.EnabledChanged += BotonPlano_EnabledChanged;
+            btnDetener.UseVisualStyleBackColor = true;
             btnDetener.Click += btnDetener_Click;
             //
             // grupoComando
@@ -318,22 +282,24 @@ namespace HttpServer.UI
             grupoComando.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             grupoComando.Controls.Add(tablaComando);
             grupoComando.Dock = DockStyle.Fill;
-            grupoComando.Margin = new Padding(0, 0, 0, 12);
+            grupoComando.Margin = new Padding(0, 0, 0, 10);
             grupoComando.Location = new Point(12, 163);
             grupoComando.Name = "grupoComando";
-            grupoComando.Padding = new Padding(14, 40, 14, 14);
+            grupoComando.Padding = new Padding(9, 6, 9, 9);
             grupoComando.Size = new Size(660, 107);
             grupoComando.TabIndex = 1;
+            grupoComando.TabStop = false;
             grupoComando.Text = "Comando de descarga";
             //
             // tablaComando
             //
             tablaComando.AutoSize = true;
-            tablaComando.ColumnCount = 6;
+            tablaComando.ColumnCount = 7;
             tablaComando.ColumnStyles.Add(new ColumnStyle());
-            tablaComando.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62F));
+            tablaComando.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 90F));
             tablaComando.ColumnStyles.Add(new ColumnStyle());
-            tablaComando.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38F));
+            tablaComando.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 10F));
+            tablaComando.ColumnStyles.Add(new ColumnStyle());
             tablaComando.ColumnStyles.Add(new ColumnStyle());
             tablaComando.ColumnStyles.Add(new ColumnStyle());
             tablaComando.Controls.Add(labelDireccion, 0, 0);
@@ -343,6 +309,7 @@ namespace HttpServer.UI
             tablaComando.Controls.Add(textBoxComando, 0, 1);
             tablaComando.Controls.Add(btnCopiar, 4, 1);
             tablaComando.Controls.Add(btnAbrir, 5, 1);
+            tablaComando.Controls.Add(btnQr, 6, 1);
             tablaComando.Dock = DockStyle.Fill;
             tablaComando.Location = new Point(9, 24);
             tablaComando.Name = "tablaComando";
@@ -356,7 +323,6 @@ namespace HttpServer.UI
             //
             labelDireccion.Anchor = AnchorStyles.Left;
             labelDireccion.AutoSize = true;
-            labelDireccion.ForeColor = Color.FromArgb(71, 85, 105);
             labelDireccion.Location = new Point(3, 7);
             labelDireccion.Name = "labelDireccion";
             labelDireccion.Size = new Size(63, 17);
@@ -381,7 +347,6 @@ namespace HttpServer.UI
             //
             labelHerramienta.Anchor = AnchorStyles.Left;
             labelHerramienta.AutoSize = true;
-            labelHerramienta.ForeColor = Color.FromArgb(71, 85, 105);
             labelHerramienta.Location = new Point(333, 7);
             labelHerramienta.Name = "labelHerramienta";
             labelHerramienta.Size = new Size(80, 17);
@@ -391,7 +356,7 @@ namespace HttpServer.UI
             // comboHerramienta
             //
             comboHerramienta.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            tablaComando.SetColumnSpan(comboHerramienta, 3);
+            tablaComando.SetColumnSpan(comboHerramienta, 4);
             comboHerramienta.DropDownStyle = ComboBoxStyle.DropDownList;
             comboHerramienta.FormattingEnabled = true;
             comboHerramienta.Location = new Point(419, 3);
@@ -405,10 +370,8 @@ namespace HttpServer.UI
             // textBoxComando
             //
             textBoxComando.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            textBoxComando.BackColor = Color.FromArgb(248, 250, 252);
-            textBoxComando.ForeColor = Color.FromArgb(15, 23, 42);
             tablaComando.SetColumnSpan(textBoxComando, 4);
-            textBoxComando.Font = new Font("Consolas", 10.5F);
+            textBoxComando.Font = new Font("Consolas", 9.75F);
             textBoxComando.Location = new Point(3, 40);
             textBoxComando.Name = "textBoxComando";
             textBoxComando.ReadOnly = true;
@@ -417,73 +380,76 @@ namespace HttpServer.UI
             //
             // btnCopiar
             //
-            btnCopiar.BackColor = Color.FromArgb(239, 246, 255);
-            btnCopiar.FlatAppearance.BorderColor = Color.FromArgb(147, 197, 253);
-            btnCopiar.FlatAppearance.MouseDownBackColor = Color.FromArgb(191, 219, 254);
-            btnCopiar.FlatAppearance.MouseOverBackColor = Color.FromArgb(219, 234, 254);
-            btnCopiar.FlatStyle = FlatStyle.Flat;
-            btnCopiar.Font = new Font("Segoe UI Semibold", 9.75F, FontStyle.Bold);
-            btnCopiar.ForeColor = Color.FromArgb(29, 78, 216);
             btnCopiar.Location = new Point(467, 37);
-            btnCopiar.MinimumSize = new Size(84, 30);
             btnCopiar.Name = "btnCopiar";
-            btnCopiar.Size = new Size(84, 30);
+            btnCopiar.Size = new Size(80, 27);
             btnCopiar.TabIndex = 5;
             btnCopiar.Text = "Copiar";
             toolTip.SetToolTip(btnCopiar, "Copiar el comando al portapapeles");
-            btnCopiar.UseVisualStyleBackColor = false;
+            btnCopiar.UseVisualStyleBackColor = true;
             btnCopiar.Click += btnCopiar_Click;
             //
             // btnAbrir
             //
-            btnAbrir.BackColor = Color.White;
-            btnAbrir.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
-            btnAbrir.FlatAppearance.MouseDownBackColor = Color.FromArgb(226, 232, 240);
-            btnAbrir.FlatAppearance.MouseOverBackColor = Color.FromArgb(241, 245, 249);
-            btnAbrir.FlatStyle = FlatStyle.Flat;
-            btnAbrir.ForeColor = Color.FromArgb(30, 41, 59);
             btnAbrir.Location = new Point(557, 37);
-            btnAbrir.MinimumSize = new Size(82, 30);
             btnAbrir.Name = "btnAbrir";
-            btnAbrir.Size = new Size(82, 30);
+            btnAbrir.Size = new Size(80, 27);
             btnAbrir.TabIndex = 6;
             btnAbrir.Text = "Abrir";
             toolTip.SetToolTip(btnAbrir, "Abrir la página de descarga en el navegador");
-            btnAbrir.UseVisualStyleBackColor = false;
+            btnAbrir.UseVisualStyleBackColor = true;
             btnAbrir.Click += btnAbrir_Click;
+            //
+            // btnQr
+            //
+            btnQr.Location = new Point(579, 37);
+            btnQr.Name = "btnQr";
+            btnQr.Size = new Size(60, 27);
+            btnQr.TabIndex = 7;
+            btnQr.Text = "QR";
+            toolTip.SetToolTip(btnQr, "Mostrar un código QR para descargar el archivo con el móvil");
+            btnQr.UseVisualStyleBackColor = true;
+            btnQr.Click += btnQr_Click;
             //
             // grupoRegistro
             //
-            grupoRegistro.Controls.Add(panelRegistro);
+            grupoRegistro.Controls.Add(panelBordeRegistro);
             grupoRegistro.Dock = DockStyle.Fill;
             grupoRegistro.Margin = new Padding(0);
             grupoRegistro.Location = new Point(12, 276);
             grupoRegistro.Name = "grupoRegistro";
-            grupoRegistro.Padding = new Padding(14, 40, 14, 14);
+            grupoRegistro.Padding = new Padding(9, 6, 9, 9);
             grupoRegistro.Size = new Size(660, 255);
             grupoRegistro.TabIndex = 2;
+            grupoRegistro.TabStop = false;
             grupoRegistro.Text = "Registro";
+            //
+            // panelBordeRegistro
+            //
+            panelBordeRegistro.BackColor = SystemColors.ActiveBorder;
+            panelBordeRegistro.Controls.Add(panelRegistro);
+            panelBordeRegistro.Dock = DockStyle.Fill;
+            panelBordeRegistro.Name = "panelBordeRegistro";
+            panelBordeRegistro.Padding = new Padding(1);
+            panelBordeRegistro.TabIndex = 0;
             //
             // panelRegistro
             //
-            panelRegistro.BackColor = Color.FromArgb(15, 23, 42);
+            panelRegistro.BackColor = SystemColors.Window;
             panelRegistro.Controls.Add(richTextBoxRegistro);
             panelRegistro.Dock = DockStyle.Fill;
-            panelRegistro.Location = new Point(14, 40);
             panelRegistro.Name = "panelRegistro";
-            panelRegistro.Padding = new Padding(10, 8, 4, 8);
-            panelRegistro.Size = new Size(628, 200);
+            panelRegistro.Padding = new Padding(6, 4, 0, 4);
             panelRegistro.TabIndex = 0;
             //
             // richTextBoxRegistro
             //
-            richTextBoxRegistro.BackColor = Color.FromArgb(15, 23, 42);
+            richTextBoxRegistro.BackColor = SystemColors.Window;
             richTextBoxRegistro.BorderStyle = BorderStyle.None;
             richTextBoxRegistro.ContextMenuStrip = menuRegistro;
             richTextBoxRegistro.DetectUrls = false;
             richTextBoxRegistro.Dock = DockStyle.Fill;
             richTextBoxRegistro.Font = new Font("Consolas", 9.75F);
-            richTextBoxRegistro.ForeColor = Color.FromArgb(203, 213, 225);
             richTextBoxRegistro.HideSelection = false;
             richTextBoxRegistro.Location = new Point(9, 24);
             richTextBoxRegistro.Name = "richTextBoxRegistro";
@@ -527,9 +493,6 @@ namespace HttpServer.UI
             //
             // barraEstado
             //
-            barraEstado.BackColor = Color.White;
-            barraEstado.ForeColor = Color.FromArgb(100, 116, 139);
-            barraEstado.Padding = new Padding(8, 2, 8, 2);
             barraEstado.SizingGrip = false;
             barraEstado.Items.AddRange(new ToolStripItem[] { statusDescargas, statusEnviado, statusConexiones, statusVersion });
             barraEstado.Location = new Point(0, 619);
@@ -559,7 +522,7 @@ namespace HttpServer.UI
             //
             // statusVersion
             //
-            statusVersion.ForeColor = Color.FromArgb(148, 163, 184);
+            statusVersion.ForeColor = SystemColors.GrayText;
             statusVersion.Name = "statusVersion";
             statusVersion.Size = new Size(385, 17);
             statusVersion.Spring = true;
@@ -574,15 +537,13 @@ namespace HttpServer.UI
             // MainForm
             //
             AllowDrop = true;
-            BackColor = Color.FromArgb(241, 245, 249);
-            AutoScaleDimensions = new SizeF(7F, 17F);
+            AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(684, 641);
+            ClientSize = new Size(680, 520);
             Controls.Add(tablaPrincipal);
             Controls.Add(barraEstado);
-            Controls.Add(panelCabecera);
-            Font = new Font("Segoe UI", 9.75F);
-            MinimumSize = new Size(600, 560);
+            Font = new Font("Segoe UI", 9F);
+            MinimumSize = new Size(560, 460);
             Name = "MainForm";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "HttpServer";
@@ -590,22 +551,21 @@ namespace HttpServer.UI
             Load += MainForm_Load;
             DragDrop += MainForm_DragDrop;
             DragEnter += MainForm_DragEnter;
-            panelCabecera.ResumeLayout(false);
-            panelCabecera.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)pictureBoxLogo).EndInit();
             tablaPrincipal.ResumeLayout(false);
             tablaPrincipal.PerformLayout();
             grupoConfiguracion.ResumeLayout(false);
             grupoConfiguracion.PerformLayout();
             tablaConfiguracion.ResumeLayout(false);
             tablaConfiguracion.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)numericPuerto).EndInit();
+            panelPuerto.ResumeLayout(false);
+            panelPuerto.PerformLayout();
             panelBotonesServidor.ResumeLayout(false);
             grupoComando.ResumeLayout(false);
             grupoComando.PerformLayout();
             tablaComando.ResumeLayout(false);
             tablaComando.PerformLayout();
             grupoRegistro.ResumeLayout(false);
+            panelBordeRegistro.ResumeLayout(false);
             panelRegistro.ResumeLayout(false);
             menuRegistro.ResumeLayout(false);
             barraEstado.ResumeLayout(false);
@@ -616,23 +576,21 @@ namespace HttpServer.UI
 
         #endregion
 
-        private Panel panelCabecera;
-        private PictureBox pictureBoxLogo;
-        private Label labelTitulo;
-        private Label labelSubtitulo;
         private Label labelEstado;
         private TableLayoutPanel tablaPrincipal;
-        private Tarjeta grupoConfiguracion;
+        private GroupBox grupoConfiguracion;
         private TableLayoutPanel tablaConfiguracion;
         private Label labelArchivo;
         private TextBox textBoxArchivo;
         private Button btnExaminar;
         private Label labelPuerto;
-        private NumericUpDown numericPuerto;
-        private FlowLayoutPanel panelBotonesServidor;
+        private FlowLayoutPanel panelPuerto;
+        private CampoPuerto campoPuerto;
+        private CheckBox checkPuertoAutomatico;
+        private TableLayoutPanel panelBotonesServidor;
         private Button btnIniciar;
         private Button btnDetener;
-        private Tarjeta grupoComando;
+        private GroupBox grupoComando;
         private TableLayoutPanel tablaComando;
         private Label labelDireccion;
         private ComboBox comboDireccion;
@@ -641,7 +599,9 @@ namespace HttpServer.UI
         private TextBox textBoxComando;
         private Button btnCopiar;
         private Button btnAbrir;
-        private Tarjeta grupoRegistro;
+        private Button btnQr;
+        private GroupBox grupoRegistro;
+        private Panel panelBordeRegistro;
         private Panel panelRegistro;
         private RichTextBox richTextBoxRegistro;
         private ContextMenuStrip menuRegistro;

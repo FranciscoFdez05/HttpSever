@@ -8,23 +8,11 @@ internal static class Recursos
     private const string NombreIcono = "HttpServer.logo.ico";
 
     /// <summary>
-    /// Carga el icono de la aplicación. Si se indica <paramref name="lado"/>, se elige la imagen del
-    /// .ico más cercana a ese tamaño.
+    /// Carga el icono de la aplicación.
     /// </summary>
-    public static Icon? CargarIcono(int lado = 0)
+    public static Icon? CargarIcono()
     {
         using Stream? flujo = typeof(Recursos).Assembly.GetManifestResourceStream(NombreIcono);
-        if (flujo == null)
-        {
-            return null;
-        }
-
-        return lado > 0 ? new Icon(flujo, lado, lado) : new Icon(flujo);
-    }
-
-    public static Bitmap? CargarLogo(int lado)
-    {
-        using Icon? icono = CargarIcono(lado);
-        return icono?.ToBitmap();
+        return flujo == null ? null : new Icon(flujo);
     }
 }

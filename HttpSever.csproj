@@ -14,7 +14,7 @@
   </PropertyGroup>
 
   <PropertyGroup Label="Información del ensamblado">
-    <Version>2.0.0</Version>
+    <Version>2.1.0</Version>
     <Product>HttpServer</Product>
     <Title>HttpServer</Title>
     <Description>Comparte archivos entre equipos de la misma red local mediante HTTP.</Description>
@@ -34,5 +34,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets\logo.ico" LogicalName="HttpServer.logo.ico" />  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="QRCoder" Version="1.10.0" />
+  </ItemGroup>
 
 </Project>

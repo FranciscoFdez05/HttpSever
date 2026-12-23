@@ -26,13 +26,21 @@ public sealed class ServidorArchivos : IAsyncDisposable
     private const int TamanoBuffer = 128 * 1024;
     private static readonly TimeSpan TiempoMaximoCabeceras = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan TiempoMaximoParada = TimeSpan.FromSeconds(3);
+    private const int MaximoConexiones = 128;
+    private const int MaximoErroresAceptacion = 10;
+    private const int LongitudMaximaResumen = 200;
+
+    /// <summary>Tiempo sin avanzar tras el que se corta una descarga (cliente colgado o sin red).</summary>
+    private static readonly TimeSpan TiempoMaximoInactividad = TimeSpan.FromMinutes(2);
     private static readonly string NombreServidor =
         $"HttpServer/{Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0"}";
 
-    private readonly ConcurrentDictionary<long, Task> conexiones = new();
+    private readonly ConcurrentDictionary<long, (TcpClient Cliente, Task Tarea)> conexiones = new();
+    private readonly Lock candado = new();
     private TcpListener? listener;
     private CancellationTokenSource? cancelacion;
     private Task? tareaAceptacion;
+    private Task? tareaParada;
     private long siguienteIdConexion;
     private int descargasCompletadas;
     private long bytesEnviados;
@@ -52,6 +60,12 @@ public sealed class ServidorArchivos : IAsyncDisposable
     /// Se invoca desde hilos del pool, no desde el hilo de la interfaz.
     /// </summary>
     public event EventHandler<RegistroEventArgs>? Registro;
+
+    /// <summary>
+    /// Se produce si el servidor deja de escuchar por un error irrecuperable; el puerto ya está cerrado.
+    /// Se invoca desde un hilo del pool.
+    /// </summary>
+    public event EventHandler? Fallo;
 
     public string RutaArchivo { get; }
 
@@ -85,22 +99,35 @@ public sealed class ServidorArchivos : IAsyncDisposable
             throw new FileNotFoundException("El archivo seleccionado no existe.", RutaArchivo);
         }
 
+        // Se consulta antes de abrir el puerto: si el archivo desaparece, no queda nada que cerrar.
+        long longitud = archivo.Length;
+
         TcpListener nuevo = new(IPAddress.Any, Puerto) { ExclusiveAddressUse = true };
-        nuevo.Start();
+        try
+        {
+            nuevo.Start();
+        }
+        catch
+        {
+            nuevo.Dispose();
+            throw;
+        }
 
         CancellationTokenSource cts = new();
+        tareaParada = null;
         cancelacion = cts;
         listener = nuevo;
         tareaAceptacion = Task.Run(() => BucleAceptacionAsync(nuevo, cts.Token));
 
         Registrar(NivelRegistro.Exito, $"Servidor escuchando en 0.0.0.0:{Puerto}");
-        Registrar(NivelRegistro.Info, $"Archivo publicado: {archivo.Name} ({UtilidadesRed.FormatearTamano(archivo.Length)})");
+        Registrar(NivelRegistro.Info, $"Archivo publicado: {archivo.Name} ({UtilidadesRed.FormatearTamano(longitud)})");
     }
 
     /// <summary>
-    /// Deja de aceptar conexiones y cancela las descargas en curso. Es seguro llamarlo varias veces.
+    /// Cierra el puerto y cancela las descargas sin esperar a que terminen. No lanza excepciones y
+    /// puede llamarse desde cualquier hilo, también al terminar el proceso por un error.
     /// </summary>
-    public async Task DetenerAsync()
+    public void CerrarPuerto()
     {
         TcpListener? actual = Interlocked.Exchange(ref listener, null);
         if (actual == null)
@@ -108,29 +135,92 @@ public sealed class ServidorArchivos : IAsyncDisposable
             return;
         }
 
-        cancelacion?.Cancel();
-        actual.Stop();
-
-        Task pendientes = Task.WhenAll(conexiones.Values.Append(tareaAceptacion ?? Task.CompletedTask));
         try
         {
-            await pendientes.WaitAsync(TiempoMaximoParada).ConfigureAwait(false);
-            cancelacion?.Dispose();
+            cancelacion?.Cancel();
+        }
+        catch (Exception ex) when (ex is AggregateException or ObjectDisposedException)
+        {
+            // Un fallo al cancelar una descarga no debe impedir cerrar el puerto.
+        }
+
+        try
+        {
+            actual.Stop();
+        }
+        catch (SocketException)
+        {
+            // El socket ya no era válido.
+        }
+    }
+
+    /// <summary>
+    /// Cierra el puerto, cancela las descargas en curso y espera (con límite) a que terminen.
+    /// Es seguro llamarlo varias veces: todas las llamadas esperan a la misma parada.
+    /// </summary>
+    public Task DetenerAsync()
+    {
+        CerrarPuerto();
+        lock (candado)
+        {
+            if (tareaAceptacion == null)
+            {
+                return Task.CompletedTask;
+            }
+
+            return tareaParada ??= EsperarCierreAsync(tareaAceptacion);
+        }
+    }
+
+    private async Task EsperarCierreAsync(Task aceptacion)
+    {
+        try
+        {
+            // Primero el bucle de aceptación, para que no aparezcan conexiones nuevas después.
+            await aceptacion.WaitAsync(TiempoMaximoParada).ConfigureAwait(false);
+            await Task.WhenAll(conexiones.Values.Select(c => c.Tarea)).WaitAsync(TiempoMaximoParada).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {
-            Registrar(NivelRegistro.Advertencia, "Algunas conexiones no se cerraron a tiempo.");
+            foreach ((TcpClient cliente, _) in conexiones.Values)
+            {
+                CerrarBruscamente(cliente);
+            }
+
+            Registrar(NivelRegistro.Advertencia, "Algunas conexiones no respondían y se han cerrado a la fuerza.");
+        }
+        catch (Exception ex)
+        {
+            Registrar(NivelRegistro.Advertencia, $"Error al cerrar las conexiones: {ex.Message}");
         }
 
-        cancelacion = null;
-        tareaAceptacion = null;
-        Registrar(NivelRegistro.Info, "Servidor detenido.");
+        Registrar(NivelRegistro.Info, $"Servidor detenido. Puerto {Puerto} cerrado.");
+    }
+
+    /// <summary>
+    /// Cierra la conexión con RST, sin dejarla a medio cerrar ocupando el puerto.
+    /// </summary>
+    private static void CerrarBruscamente(TcpClient cliente)
+    {
+        try
+        {
+            cliente.LingerState = new LingerOption(true, 0);
+        }
+        catch (Exception ex) when (ex is SocketException or ObjectDisposedException or NullReferenceException)
+        {
+            // La conexión ya estaba cerrada.
+        }
+
+        cliente.Dispose();
     }
 
     public async ValueTask DisposeAsync() => await DetenerAsync().ConfigureAwait(false);
 
     private async Task BucleAceptacionAsync(TcpListener escucha, CancellationToken token)
     {
+        int erroresSeguidos = 0;
+        long ultimoAvisoSaturacion = long.MinValue;
+
         while (!token.IsCancellationRequested)
         {
             TcpClient cliente;
@@ -138,20 +228,50 @@ public sealed class ServidorArchivos : IAsyncDisposable
             {
                 cliente = await escucha.AcceptTcpClientAsync(token).ConfigureAwait(false);
             }
-            catch (Exception ex) when (token.IsCancellationRequested || ex is ObjectDisposedException)
+            catch (Exception) when (token.IsCancellationRequested)
             {
                 break;
             }
-            catch (SocketException ex)
+            catch (SocketException ex) when (ex.SocketErrorCode == SocketError.ConnectionReset)
             {
+                // El cliente se fue antes de ser aceptado: no es un problema del servidor.
+                continue;
+            }
+            catch (Exception ex)
+            {
+                erroresSeguidos++;
+                if (erroresSeguidos >= MaximoErroresAceptacion || ex is ObjectDisposedException)
+                {
+                    CerrarPuerto();
+                    Registrar(NivelRegistro.Error, $"El servidor ya no puede aceptar conexiones y se ha detenido: {ex.Message}");
+                    Fallo?.Invoke(this, EventArgs.Empty);
+                    break;
+                }
+
+                // Espera creciente para no saturar la CPU ni el registro si el error persiste.
                 Registrar(NivelRegistro.Error, $"Error aceptando conexión: {ex.Message}");
+                await Task.Delay(100 * erroresSeguidos, token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                continue;
+            }
+
+            erroresSeguidos = 0;
+
+            if (conexiones.Count >= MaximoConexiones)
+            {
+                CerrarBruscamente(cliente);
+                long ahora = Environment.TickCount64;
+                if (ultimoAvisoSaturacion == long.MinValue || ahora - ultimoAvisoSaturacion > 5000)
+                {
+                    ultimoAvisoSaturacion = ahora;
+                    Registrar(NivelRegistro.Advertencia, $"Límite de {MaximoConexiones} conexiones simultáneas alcanzado; se rechazan las nuevas.");
+                }
                 continue;
             }
 
             long id = Interlocked.Increment(ref siguienteIdConexion);
             Task tarea = Task.Run(() => AtenderClienteAsync(cliente, token), CancellationToken.None);
-            conexiones[id] = tarea;
-            _ = tarea.ContinueWith(_ => conexiones.TryRemove(id, out Task? _), TaskScheduler.Default);
+            conexiones[id] = (cliente, tarea);
+            _ = tarea.ContinueWith(_ => conexiones.TryRemove(id, out var _), TaskScheduler.Default);
         }
     }
 
@@ -159,10 +279,11 @@ public sealed class ServidorArchivos : IAsyncDisposable
     {
         using (cliente)
         {
-            string ip = (cliente.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "desconocida";
+            string ip = "desconocida";
 
             try
             {
+                ip = (cliente.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? ip;
                 cliente.NoDelay = true;
                 NetworkStream flujo = cliente.GetStream();
 
@@ -203,12 +324,18 @@ public sealed class ServidorArchivos : IAsyncDisposable
                     Registrar(NivelRegistro.Error, $"Error atendiendo a {ip}: {ex.Message}");
                 }
             }
+
+            if (token.IsCancellationRequested)
+            {
+                // Al detener, las descargas a medias se abortan para liberar el puerto de inmediato.
+                CerrarBruscamente(cliente);
+            }
         }
     }
 
     private async Task ProcesarAsync(SolicitudHttp solicitud, NetworkStream flujo, string ip, CancellationToken token)
     {
-        string resumen = $"{ip} \"{solicitud.Metodo} {solicitud.Ruta}\"";
+        string resumen = $"{ip} \"{LimpiarParaRegistro($"{solicitud.Metodo} {solicitud.Ruta}")}\"";
         bool soloCabeceras = solicitud.Metodo == "HEAD";
 
         if (solicitud.Metodo is not ("GET" or "HEAD"))
@@ -325,18 +452,33 @@ public sealed class ServidorArchivos : IAsyncDisposable
             byte[] buffer = ArrayPool<byte>.Shared.Rent(TamanoBuffer);
             long restante = cantidad;
             Stopwatch cronometro = Stopwatch.StartNew();
+            string motivo = string.Empty;
+            using CancellationTokenSource limite = CancellationTokenSource.CreateLinkedTokenSource(token);
 
             try
             {
                 while (restante > 0)
                 {
-                    int leidos = await lectura.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, restante)), token).ConfigureAwait(false);
-                    if (leidos == 0)
+                    limite.CancelAfter(TiempoMaximoInactividad);
+
+                    int leidos;
+                    try
                     {
+                        leidos = await lectura.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, restante)), limite.Token).ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        motivo = $" — error leyendo el archivo: {ex.Message}";
                         break;
                     }
 
-                    await flujo.WriteAsync(buffer.AsMemory(0, leidos), token).ConfigureAwait(false);
+                    if (leidos == 0)
+                    {
+                        motivo = " — el archivo se ha acortado durante la descarga";
+                        break;
+                    }
+
+                    await flujo.WriteAsync(buffer.AsMemory(0, leidos), limite.Token).ConfigureAwait(false);
                     restante -= leidos;
                     Interlocked.Add(ref bytesEnviados, leidos);
                 }
@@ -344,6 +486,10 @@ public sealed class ServidorArchivos : IAsyncDisposable
             catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException)
             {
                 // Se informa más abajo como descarga interrumpida.
+                if (limite.IsCancellationRequested && !token.IsCancellationRequested)
+                {
+                    motivo = " — sin actividad durante demasiado tiempo";
+                }
             }
             finally
             {
@@ -357,7 +503,7 @@ public sealed class ServidorArchivos : IAsyncDisposable
             if (restante > 0)
             {
                 Registrar(NivelRegistro.Advertencia,
-                    $"{ip} descarga interrumpida tras {UtilidadesRed.FormatearTamano(enviados)} de {UtilidadesRed.FormatearTamano(cantidad)}");
+                    $"{ip} descarga interrumpida tras {UtilidadesRed.FormatearTamano(enviados)} de {UtilidadesRed.FormatearTamano(cantidad)}{motivo}");
                 return;
             }
 
@@ -484,5 +630,29 @@ public sealed class ServidorArchivos : IAsyncDisposable
         }
     }
 
-    private void Registrar(NivelRegistro nivel, string mensaje) => Registro?.Invoke(this, new RegistroEventArgs(nivel, mensaje));
+    /// <summary>
+    /// Evita que una petición inyecte saltos de línea o textos enormes en el registro.
+    /// </summary>
+    private static string LimpiarParaRegistro(string texto)
+    {
+        if (texto.Length > LongitudMaximaResumen)
+        {
+            texto = texto[..LongitudMaximaResumen] + "…";
+        }
+
+        return string.Concat(texto.Select(c => char.IsControl(c) ? '?' : c));
+    }
+
+    private void Registrar(NivelRegistro nivel, string mensaje)
+    {
+        try
+        {
+            Registro?.Invoke(this, new RegistroEventArgs(nivel, mensaje));
+        }
+        catch (Exception ex)
+        {
+            // Un fallo al mostrar el registro no debe tumbar el servidor.
+            Debug.WriteLine(ex);
+        }
+    }
 }

@@ -14,6 +14,50 @@ public sealed record DireccionLocal(IPAddress Direccion, string Interfaz, bool T
 
 public static class UtilidadesRed
 {
+    private const int PuertosAProbar = 100;
+
+    /// <summary>
+    /// Comprueba si el servidor podría escuchar ahora mismo en el puerto, reservándolo un instante
+    /// del mismo modo que lo hará <see cref="ServidorArchivos"/>. También descarta los reservados por Windows.
+    /// </summary>
+    public static bool PuertoDisponible(int puerto) => ReservarPuerto(puerto) != null;
+
+    /// <summary>
+    /// Devuelve el primer puerto libre a partir de <see cref="Configuracion.PuertoBase"/>. Si los
+    /// primeros están todos ocupados, deja que Windows asigne uno.
+    /// </summary>
+    /// <exception cref="SocketException">No queda ningún puerto disponible.</exception>
+    public static int BuscarPuertoLibre()
+    {
+        for (int puerto = Configuracion.PuertoBase; puerto < Configuracion.PuertoBase + PuertosAProbar; puerto++)
+        {
+            if (PuertoDisponible(puerto))
+            {
+                return puerto;
+            }
+        }
+
+        return ReservarPuerto(0) ?? throw new SocketException((int)SocketError.AddressAlreadyInUse);
+    }
+
+    /// <summary>Abre y libera el puerto (0 = el que asigne Windows); devuelve null si no se puede usar.</summary>
+    private static int? ReservarPuerto(int puerto)
+    {
+        try
+        {
+            using Socket prueba = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp)
+            {
+                ExclusiveAddressUse = true
+            };
+            prueba.Bind(new IPEndPoint(IPAddress.Any, puerto));
+            return ((IPEndPoint)prueba.LocalEndPoint!).Port;
+        }
+        catch (SocketException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Devuelve las direcciones IPv4 utilizables de este equipo, ordenadas de más a menos
     /// probable para ser alcanzadas desde otro equipo de la red local: primero las privadas

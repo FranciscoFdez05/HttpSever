@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -10,6 +11,7 @@ namespace HttpServer.UI
     {
         private const int MaximoLineasRegistro = 5000;
         private const int LineasARecortar = 1000;
+        private const int IntentosPuertoAutomatico = 5;
 
         private static readonly string Version =
             Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0";
@@ -17,6 +19,7 @@ namespace HttpServer.UI
         private readonly Configuracion configuracion;
         private ServidorArchivos? servidor;
         private string? archivoSeleccionado;
+        private int puertoManual;
         private bool deteniendo;
         private bool cerrando;
         private bool avisoFirewallMostrado;
@@ -29,7 +32,6 @@ namespace HttpServer.UI
             Icon = Recursos.CargarIcono();
             Text = $"HttpServer {Version}";
             statusVersion.Text = $"v{Version}";
-            barraEstado.Renderer = new RenderizadorBarraEstado();
 
             comboHerramienta.Items.AddRange(Enum.GetValues<TipoComando>().Cast<object>().ToArray());
             comboHerramienta.SelectedItem = configuracion.TipoComando;
@@ -38,17 +40,16 @@ namespace HttpServer.UI
                 comboHerramienta.SelectedIndex = 0;
             }
 
-            numericPuerto.Value = Math.Clamp(configuracion.Puerto, (int)numericPuerto.Minimum, (int)numericPuerto.Maximum);
+            campoPuerto.Puerto = configuracion.Puerto;
+            puertoManual = campoPuerto.Puerto;
+            checkPuertoAutomatico.Checked = configuracion.PuertoAutomatico;
             CargarDirecciones(configuracion.UltimaDireccion);
 
-            BotonPlano_EnabledChanged(btnIniciar, EventArgs.Empty);
-            BotonPlano_EnabledChanged(btnDetener, EventArgs.Empty);
             ActualizarInterfaz();
         }
 
         private void MainForm_Load(object? sender, EventArgs e)
         {
-            pictureBoxLogo.Image = Recursos.CargarLogo(pictureBoxLogo.Height);
             AgregarRegistro(NivelRegistro.Info, "Aplicación iniciada. Selecciona un archivo, elige el puerto y pulsa «Iniciar servidor».");
         }
 
@@ -93,10 +94,21 @@ namespace HttpServer.UI
 
         private void SeleccionarArchivo(string ruta)
         {
-            FileInfo archivo = new(ruta);
-            if (!archivo.Exists)
+            FileInfo archivo;
+            long longitud;
+            try
+            {
+                archivo = new FileInfo(ruta);
+                longitud = archivo.Length;
+            }
+            catch (FileNotFoundException)
             {
                 AgregarRegistro(NivelRegistro.Error, $"El archivo no existe: {ruta}");
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                AgregarRegistro(NivelRegistro.Error, $"No se puede acceder al archivo: {ex.Message}");
                 return;
             }
 
@@ -104,7 +116,7 @@ namespace HttpServer.UI
             textBoxArchivo.Text = archivo.FullName;
             configuracion.UltimaCarpeta = archivo.DirectoryName;
 
-            AgregarRegistro(NivelRegistro.Info, $"Archivo seleccionado: {archivo.Name} ({UtilidadesRed.FormatearTamano(archivo.Length)})");
+            AgregarRegistro(NivelRegistro.Info, $"Archivo seleccionado: {archivo.Name} ({UtilidadesRed.FormatearTamano(longitud)})");
             ActualizarComando();
             ActualizarInterfaz();
         }
@@ -115,7 +127,7 @@ namespace HttpServer.UI
 
         private void btnIniciar_Click(object? sender, EventArgs e)
         {
-            if (servidor != null || deteniendo)
+            if (servidor != null || deteniendo || cerrando)
             {
                 return;
             }
@@ -126,19 +138,30 @@ namespace HttpServer.UI
                 return;
             }
 
-            int puerto = (int)numericPuerto.Value;
-            ServidorArchivos nuevo = new(archivoSeleccionado, puerto);
-            nuevo.Registro += Servidor_Registro;
+            ServidorArchivos? nuevo = null;
 
-            try
+            for (int intento = 1; nuevo == null; intento++)
             {
-                nuevo.Iniciar();
-            }
-            catch (Exception ex) when (ex is SocketException or IOException)
-            {
-                nuevo.Registro -= Servidor_Registro;
-                AgregarRegistro(NivelRegistro.Error, DescribirErrorInicio(ex, puerto));
-                return;
+                if (checkPuertoAutomatico.Checked)
+                {
+                    // El puerto mostrado pudo ocuparse después de elegirlo.
+                    AsignarPuertoAutomatico();
+                }
+
+                int puerto = campoPuerto.Puerto;
+                try
+                {
+                    nuevo = IniciarServidor(archivoSeleccionado, puerto);
+                }
+                catch (SocketException) when (checkPuertoAutomatico.Checked && intento < IntentosPuertoAutomatico)
+                {
+                    // Otra aplicación lo ocupó justo tras la comprobación: se busca otro.
+                }
+                catch (Exception ex)
+                {
+                    AgregarRegistro(NivelRegistro.Error, DescribirErrorInicio(ex, puerto));
+                    return;
+                }
             }
 
             servidor = nuevo;
@@ -154,12 +177,59 @@ namespace HttpServer.UI
             }
         }
 
+        private ServidorArchivos IniciarServidor(string ruta, int puerto)
+        {
+            ServidorArchivos nuevo = new(ruta, puerto);
+            nuevo.Registro += Servidor_Registro;
+            nuevo.Fallo += Servidor_Fallo;
+            try
+            {
+                nuevo.Iniciar();
+                return nuevo;
+            }
+            catch
+            {
+                // Pase lo que pase, un inicio fallido no deja el puerto abierto.
+                nuevo.CerrarPuerto();
+                throw;
+            }
+        }
+
+        private void checkPuertoAutomatico_CheckedChanged(object? sender, EventArgs e)
+        {
+            if (checkPuertoAutomatico.Checked)
+            {
+                puertoManual = campoPuerto.Puerto;
+                AsignarPuertoAutomatico();
+            }
+            else
+            {
+                campoPuerto.Puerto = puertoManual;
+            }
+
+            ActualizarInterfaz();
+        }
+
+        /// <summary>Muestra en el campo un puerto que se ha comprobado que está libre.</summary>
+        private void AsignarPuertoAutomatico()
+        {
+            try
+            {
+                campoPuerto.Puerto = UtilidadesRed.BuscarPuertoLibre();
+            }
+            catch (SocketException ex)
+            {
+                // Se mantiene el puerto actual; si no sirve, el inicio mostrará el error.
+                AgregarRegistro(NivelRegistro.Advertencia, $"No se encontró un puerto libre: {ex.Message}");
+            }
+        }
+
         private static string DescribirErrorInicio(Exception ex, int puerto) => ex switch
         {
             SocketException { SocketErrorCode: SocketError.AddressAlreadyInUse } =>
-                $"El puerto {puerto} ya está en uso por otra aplicación. Elige otro puerto.",
+                $"El puerto {puerto} ya está en uso por otra aplicación. Elige otro o marca «Automático».",
             SocketException { SocketErrorCode: SocketError.AccessDenied } =>
-                $"No hay permiso para usar el puerto {puerto} (puede estar reservado por Windows). Elige otro puerto.",
+                $"No hay permiso para usar el puerto {puerto} (puede estar reservado por Windows). Elige otro o marca «Automático».",
             FileNotFoundException =>
                 "El archivo seleccionado ya no existe.",
             _ => $"No se pudo iniciar el servidor: {ex.Message}"
@@ -184,15 +254,51 @@ namespace HttpServer.UI
             {
                 await servidor.DetenerAsync();
             }
+            catch (Exception ex)
+            {
+                AgregarRegistro(NivelRegistro.Error, $"Error al detener el servidor: {ex.Message}");
+            }
             finally
             {
                 servidor.Registro -= Servidor_Registro;
+                servidor.Fallo -= Servidor_Fallo;
                 timerEstadisticas.Stop();
                 ActualizarEstadisticas();
                 servidor = null;
                 deteniendo = false;
-                ActualizarComando();
-                ActualizarInterfaz();
+
+                if (cerrando)
+                {
+                    BeginInvoke(Close);
+                }
+                else
+                {
+                    ActualizarComando();
+                    ActualizarInterfaz();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Cierra el puerto de inmediato, sin tocar la interfaz. Para salidas de emergencia.
+        /// </summary>
+        internal void CerrarPuerto() => servidor?.CerrarPuerto();
+
+        private void Servidor_Fallo(object? sender, EventArgs e)
+        {
+            try
+            {
+                BeginInvoke(async () =>
+                {
+                    if (ReferenceEquals(sender, servidor))
+                    {
+                        await DetenerServidorAsync();
+                    }
+                });
+            }
+            catch (InvalidOperationException)
+            {
+                // El formulario se está cerrando.
             }
         }
 
@@ -261,7 +367,10 @@ namespace HttpServer.UI
 
         private string HostSeleccionado => (comboDireccion.SelectedItem as DireccionLocal)?.Direccion.ToString() ?? "127.0.0.1";
 
-        private int PuertoActual => servidor?.Puerto ?? (int)numericPuerto.Value;
+        private int PuertoActual => servidor?.Puerto ?? campoPuerto.Puerto;
+
+        /// <summary>Dirección de la página de descarga.</summary>
+        private string UrlPagina => $"http://{HostSeleccionado}:{PuertoActual}/";
 
         private void ActualizarComando()
         {
@@ -306,15 +415,26 @@ namespace HttpServer.UI
 
         private void btnAbrir_Click(object? sender, EventArgs e)
         {
-            string url = $"http://{HostSeleccionado}:{PuertoActual}/";
             try
             {
-                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo(UrlPagina) { UseShellExecute = true });
             }
             catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
             {
                 AgregarRegistro(NivelRegistro.Error, $"No se pudo abrir el navegador: {ex.Message}");
             }
+        }
+
+        private void btnQr_Click(object? sender, EventArgs e)
+        {
+            if (servidor == null)
+            {
+                return;
+            }
+
+            bool soloEsteEquipo = comboDireccion.SelectedItem is not DireccionLocal local || IPAddress.IsLoopback(local.Direccion);
+            using QrForm ventanaQr = new(UrlPagina, servidor.NombreArchivo, soloEsteEquipo);
+            ventanaQr.ShowDialog(this);
         }
 
         #endregion
@@ -423,80 +543,51 @@ namespace HttpServer.UI
             btnIniciar.Enabled = !activo && !deteniendo && archivoSeleccionado != null;
             btnDetener.Enabled = activo && !deteniendo;
             btnExaminar.Enabled = !activo;
-            numericPuerto.Enabled = !activo;
+            campoPuerto.Enabled = !activo && !checkPuertoAutomatico.Checked;
+            checkPuertoAutomatico.Enabled = !activo;
             AllowDrop = !activo;
             btnAbrir.Enabled = activo && !deteniendo;
+            btnQr.Enabled = activo && !deteniendo;
             btnCopiar.Enabled = textBoxComando.TextLength > 0;
 
             (labelEstado.Text, labelEstado.ForeColor) = (activo, deteniendo) switch
             {
-                (_, true) => ("● Deteniendo…", Tema.EstadoTransicion),
-                (true, _) => ($"● Activo · puerto {servidor!.Puerto}", Tema.EstadoActivo),
-                _ => ("● Detenido", Tema.EstadoDetenido)
+                (_, true) => ("Deteniendo…", Tema.EstadoTransicion),
+                (true, _) => ($"Activo · puerto {servidor!.Puerto}", Tema.EstadoActivo),
+                _ => ("Detenido", Tema.EstadoDetenido)
             };
-        }
-
-        private void panelCabecera_Paint(object? sender, PaintEventArgs e)
-        {
-            // Línea de acento inferior con el degradado del logo.
-            int alto = LogicalToDeviceUnits(3);
-            Rectangle linea = new(0, panelCabecera.Height - alto, panelCabecera.Width, alto);
-            if (linea.Width <= 0)
-            {
-                return;
-            }
-
-            using System.Drawing.Drawing2D.LinearGradientBrush degradado = new(linea, Tema.Acento, Tema.AcentoSecundario, 0F);
-            e.Graphics.FillRectangle(degradado, linea);
-        }
-
-        private void BotonPlano_EnabledChanged(object? sender, EventArgs e)
-        {
-            if (sender is not Button boton)
-            {
-                return;
-            }
-
-            Color colorActivo = boton == btnIniciar ? Tema.Acento : Tema.Peligro;
-            boton.BackColor = boton.Enabled ? colorActivo : Tema.BotonDeshabilitado;
-            boton.Cursor = boton.Enabled ? Cursors.Hand : Cursors.Default;
-        }
-
-        /// <summary>
-        /// Barra de estado plana: fondo blanco con una línea superior sutil.
-        /// </summary>
-        private sealed class RenderizadorBarraEstado : ToolStripProfessionalRenderer
-        {
-            protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e) =>
-                e.Graphics.Clear(e.ToolStrip.BackColor);
-
-            protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
-            {
-                using Pen borde = new(Tema.Borde);
-                e.Graphics.DrawLine(borde, 0, 0, e.ToolStrip.Width, 0);
-            }
         }
 
         #endregion
 
-        private async void MainForm_FormClosing(object? sender, FormClosingEventArgs e)
+        private void MainForm_FormClosing(object? sender, FormClosingEventArgs e)
         {
-            configuracion.Puerto = (int)numericPuerto.Value;
+            configuracion.Puerto = checkPuertoAutomatico.Checked ? puertoManual : campoPuerto.Puerto;
+            configuracion.PuertoAutomatico = checkPuertoAutomatico.Checked;
             configuracion.TipoComando = comboHerramienta.SelectedItem is TipoComando tipo ? tipo : TipoComando.Wget;
             configuracion.UltimaDireccion = (comboDireccion.SelectedItem as DireccionLocal)?.Direccion.ToString();
             configuracion.Guardar();
 
-            if (servidor == null || cerrando)
+            if (servidor == null)
             {
                 return;
             }
 
-            // Se cancela el cierre, se detiene el servidor de forma ordenada y se vuelve a cerrar.
+            // El puerto se cierra ya; lo que queda es esperar a que terminen las conexiones.
+            servidor.CerrarPuerto();
+
+            if (e.CloseReason is CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing)
+            {
+                // No se retrasa el apagado de Windows.
+                return;
+            }
+
+            // Se cancela este cierre; DetenerServidorAsync vuelve a cerrar la ventana al acabar
+            // (también si la parada ya estaba en marcha).
             e.Cancel = true;
             cerrando = true;
             Enabled = false;
-            await DetenerServidorAsync();
-            Close();
+            _ = DetenerServidorAsync();
         }
     }
 }

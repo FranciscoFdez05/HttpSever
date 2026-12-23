@@ -13,7 +13,19 @@ public sealed class Configuracion
     private static readonly string Ruta = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "HttpServer", "configuracion.json");
 
-    public int Puerto { get; set; } = 8080;
+    /// <summary>Puerto por defecto y primero que se prueba al elegirlo automáticamente.</summary>
+    public const int PuertoBase = 8888;
+
+    private const int PuertoBaseAnterior = 8080;
+    private const int FormatoActual = 1;
+
+    /// <summary>Versión del archivo de preferencias; 0 en los que no la incluyen.</summary>
+    public int Formato { get; set; }
+
+    /// <summary>Puerto escrito a mano; se conserva aunque se use el automático.</summary>
+    public int Puerto { get; set; } = PuertoBase;
+
+    public bool PuertoAutomatico { get; set; }
 
     public TipoComando TipoComando { get; set; } = TipoComando.Wget;
 
@@ -27,7 +39,15 @@ public sealed class Configuracion
         {
             if (File.Exists(Ruta))
             {
-                return JsonSerializer.Deserialize<Configuracion>(File.ReadAllText(Ruta), OpcionesJson) ?? new Configuracion();
+                Configuracion guardada = JsonSerializer.Deserialize<Configuracion>(File.ReadAllText(Ruta), OpcionesJson) ?? new Configuracion();
+
+                // Las versiones anteriores guardaban su puerto por defecto aunque no se hubiera cambiado.
+                if (guardada.Formato < FormatoActual && guardada.Puerto == PuertoBaseAnterior)
+                {
+                    guardada.Puerto = PuertoBase;
+                }
+
+                return guardada;
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -40,10 +60,16 @@ public sealed class Configuracion
 
     public void Guardar()
     {
+        Formato = FormatoActual;
+
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Ruta)!);
-            File.WriteAllText(Ruta, JsonSerializer.Serialize(this, OpcionesJson));
+
+            // Se escribe aparte y se reemplaza, para no dejar el archivo a medias si algo falla.
+            string temporal = Ruta + ".tmp";
+            File.WriteAllText(temporal, JsonSerializer.Serialize(this, OpcionesJson));
+            File.Move(temporal, Ruta, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

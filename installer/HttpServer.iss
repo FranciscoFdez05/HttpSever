@@ -1,0 +1,45 @@
+﻿; Instalador de HttpServer (Inno Setup 6.3 o posterior). Lo compila build.ps1, que define Version, Origen y Destino.
+
+[Setup]
+; AppId identifica la aplicación al actualizar: no debe cambiar entre versiones.
+AppId={{6C0B7B0E-5D0B-4B0C-9C55-2F3B9A7E41D8}
+AppName=HttpServer
+AppVersion={#Version}
+AppVerName=HttpServer {#Version}
+AppPublisher=Francisco
+AppPublisherURL=https://github.com/FranciscoFdez05/HttpSever
+VersionInfoVersion={#Version}
+DefaultDirName={autopf}\HttpServer
+DisableProgramGroupPage=yes
+; Por defecto se instala solo para el usuario actual, sin pedir permisos de administrador.
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog commandline
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+LicenseFile=..\LICENSE.txt
+SetupIconFile=..\Assets\logo.ico
+UninstallDisplayIcon={app}\HttpServer.exe
+WizardStyle=modern
+Compression=lzma2/max
+SolidCompression=yes
+OutputDir={#Destino}
+OutputBaseFilename=HttpServer-v{#Version}-win-x64-instalador
+
+[Languages]
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[Files]
+Source: "{#Origen}\HttpServer.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{autoprograms}\HttpServer"; Filename: "{app}\HttpServer.exe"
+Name: "{autodesktop}\HttpServer"; Filename: "{app}\HttpServer.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\HttpServer.exe"; Description: "{cm:LaunchProgram,HttpServer}"; Flags: nowait postinstall skipifsilent

@@ -21,11 +21,12 @@ HttpServer comparte un archivo con otros equipos de tu red local en un par de cl
 ## ✨ Características
 
 - 📂 **Selección de archivo** con diálogo o arrastrando el archivo a la ventana.
-- 🚪 **Puerto configurable**, con aviso claro si está ocupado o reservado por Windows.
+- 🚪 **Puerto configurable**, con aviso claro si está ocupado o reservado por Windows, o **automático**: busca uno libre a partir del `8888`.
 - 🌐 **Elección de la IP** de este equipo (Ethernet, Wi-Fi, VPN…), con las direcciones de red local primero.
 - 📋 **Comando de descarga listo para copiar** en varios formatos: `wget`, `curl`, PowerShell, `certutil` o solo la URL.
 - ⏯️ **Descargas reanudables** (`Range` / `206 Partial Content`): `wget -c` y `curl -C -` continúan donde se cortaron.
 - 🖥️ **Página web de descarga** al abrir `http://IP:puerto/` desde cualquier navegador (también en el móvil).
+- 📱 **Código QR** para descargar el archivo con el móvil escaneándolo con la cámara.
 - 📜 **Registro en tiempo real** con hora, nivel, peticiones, velocidad de transferencia y descargas interrumpidas; se puede copiar o guardar.
 - 📊 **Barra de estado** con descargas completadas, datos enviados y conexiones activas.
 - 💾 **Recuerda tus preferencias** (puerto, IP, herramienta y última carpeta).
@@ -54,21 +55,22 @@ dotnet publish HttpSever.csproj -c Release -o publish
 ## 📋 Uso
 
 1. Pulsa **Examinar…** (o arrastra un archivo a la ventana) para elegir qué compartir.
-2. Elige el **puerto** (por defecto `8080`).
-3. Pulsa **▶ Iniciar servidor**.
+2. Escribe el **puerto** (por defecto `8888`) o marca **Automático** para usar uno libre.
+3. Pulsa **Iniciar servidor**.
 4. Elige la **dirección** y la **herramienta** del equipo que va a descargar, y pulsa **Copiar**.
 5. Pega el comando en el otro equipo. También puedes abrir `http://IP:puerto/` en un navegador; **Abrir** te la muestra en el tuyo.
-6. Pulsa **■ Detener servidor** cuando termines. Las descargas en curso se cancelan.
+6. Para descargarlo en el **móvil**, pulsa **QR**, escanea el código con la cámara y toca **Descargar archivo**. El móvil debe estar en la misma red.
+7. Pulsa **Detener servidor** cuando termines. Las descargas en curso se cancelan.
 
 Ejemplos de comandos generados:
 
 ```bash
-wget -O 'informe.pdf' 'http://192.168.1.20:8080/informe.pdf'
-curl -fL -o 'informe.pdf' 'http://192.168.1.20:8080/informe.pdf'
+wget -O 'informe.pdf' 'http://192.168.1.20:8888/informe.pdf'
+curl -fL -o 'informe.pdf' 'http://192.168.1.20:8888/informe.pdf'
 ```
 
 ```powershell
-Invoke-WebRequest -Uri 'http://192.168.1.20:8080/informe.pdf' -OutFile 'informe.pdf'
+Invoke-WebRequest -Uri 'http://192.168.1.20:8888/informe.pdf' -OutFile 'informe.pdf'
 ```
 
 > [!NOTE]
@@ -94,6 +96,8 @@ HttpSever/
 ├── UI/
 │   ├── MainForm.cs            Ventana principal
 │   ├── MainForm.Designer.cs
+│   ├── QrForm.cs              Ventana con el código QR
+│   ├── VistaQr.cs             Dibujo del código QR
 │   └── Recursos.cs            Carga del logo incrustado
 ├── Assets/                    Logo (SVG fuente, PNG e ICO)
 └── tools/GenerarLogo.ps1      Regenera logo.png y logo.ico

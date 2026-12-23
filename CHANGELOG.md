@@ -2,6 +2,34 @@
 
 Todos los cambios relevantes de HttpServer se documentan en este archivo.
 
+## [2.1.0] - 2026-12-23
+
+<p align="center">
+  <img src="img/HttpServerPrincipal.png" alt="Ventana principal de HttpServer 2.1.0">
+  <img src="img/HttpServerQr.png" alt="Ventana con el código QR para descargar con el móvil">
+</p>
+
+### Cambiado
+- El puerto por defecto pasa a ser el 8888 en lugar del 8080. Si las preferencias guardadas tenían el 8080, se cambian una sola vez.
+- Interfaz clara con controles nativos de Windows, en línea con HashVerifier y MediaGrab: sin cabecera oscura y con el registro sobre fondo blanco.
+- El puerto se escribe en un campo de texto que solo admite números, sin las flechas que tapaban el valor.
+
+### Añadido
+- Casilla «Automático» junto al puerto: comprueba qué puertos están ocupados, empezando por el 8888, y usa el primero libre. El puerto escrito a mano se conserva.
+- Botón «QR»: muestra un código QR para abrir la página de descarga con la cámara del móvil.
+- Versión portable (`HttpServer-v2.1.0-win-x64-portable.exe`): un único archivo que funciona sin instalar nada, tampoco .NET.
+- Instalador (`HttpServer-v2.1.0-win-x64-instalador.exe`): incluye .NET, no necesita permisos de administrador y crea el acceso en el menú Inicio.
+- Las descargas sin actividad durante 2 minutos se cortan (se pueden reanudar) y se limita a 128 el número de conexiones simultáneas.
+- Si el servidor deja de poder aceptar conexiones, se detiene, cierra el puerto y lo indica en el registro.
+
+### Corregido
+- El puerto se cierra siempre al cerrar la ventana, al apagar Windows y ante un error inesperado, aunque haya descargas en curso.
+- Un inicio fallido ya no puede dejar el puerto abierto.
+- Cerrar la ventana mientras el servidor se está deteniendo, o con un error al detenerlo, ya no la deja bloqueada.
+- Los errores al leer el archivo compartido (USB extraído, red caída…) se muestran en el registro.
+- Las peticiones no pueden insertar saltos de línea en el registro.
+- Las preferencias se guardan de forma atómica.
+
 ## [2.0.0] - 2026-10-19
 
 ### Añadido
