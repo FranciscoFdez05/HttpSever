@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>HttpServer.Cli</RootNamespace>
+    <AssemblyName>httpserver-cli</AssemblyName>
+    <ApplicationIcon>..\Assets\logo.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>es</SatelliteResourceLanguages>
+    <Product>HttpServer</Product>
+    <Description>Comparte un archivo en la red local desde la línea de comandos.</Description>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Publicación">
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <!-- Solo afecta a Core/Configuracion.cs (JSON), que esta aplicación no utiliza. -->
+    <NoWarn>$(NoWarn);IL2026</NoWarn>
+    <DebugType Condition="'$(Configuration)' == 'Release'">embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Core\**\*.cs" LinkBase="Core" />
+  </ItemGroup>
+
+</Project>

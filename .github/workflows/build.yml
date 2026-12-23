@@ -27,7 +27,7 @@ jobs:
       - name: Instalar Inno Setup
         run: choco install innosetup --yes --no-progress
 
-      - name: Generar instalador y portable
+      - name: Generar instaladores, portables y línea de comandos
         run: ./build.ps1
 
       - name: Subir artefacto
@@ -40,15 +40,8 @@ jobs:
       - name: Preparar notas de la versión
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          $version = $env:GITHUB_REF_NAME -replace '^v', ''
-          if (-not (Test-Path "dist/HttpServer-$version-win-x64-setup.exe")) {
-            throw "La etiqueta $env:GITHUB_REF_NAME no coincide con la versión de HttpSever.csproj."
-          }
-          $changelog = Get-Content CHANGELOG.md -Raw -Encoding utf8
-          $section = [regex]::Match($changelog, "(?ms)^## \[$([regex]::Escape($version))\][^\n]*\n(.*?)(?=^## \[|\z)").Groups[1].Value
-          # Las imágenes usan rutas relativas, que no funcionan en la página del release.
-          ($section -replace '(?s)<p align="center">.*?</p>', '').Trim() | Set-Content notas.md -Encoding utf8
-          "VERSION=$version" >> $env:GITHUB_ENV
+          ./tools/NotasRelease.ps1 -Etiqueta $env:GITHUB_REF_NAME -Destino notas.md
+          "VERSION=$($env:GITHUB_REF_NAME -replace '^v', '')" >> $env:GITHUB_ENV
 
       - name: Crear release
         if: startsWith(github.ref, 'refs/tags/')
@@ -57,6 +50,4 @@ jobs:
           name: HttpServer ${{ env.VERSION }}
           body_path: notas.md
           fail_on_unmatched_files: true
-          files: |
-            dist/HttpServer-${{ env.VERSION }}-win-x64-setup.exe
-            dist/HttpServer-${{ env.VERSION }}-win-x64-portable.exe
+          files: dist/*.exe

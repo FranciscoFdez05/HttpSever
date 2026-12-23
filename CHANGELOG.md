@@ -2,6 +2,12 @@
 
 Todos los cambios relevantes de HttpServer se documentan en este archivo.
 
+## [2.2.0] - 2026-12-23
+
+### Añadido
+- Versión de línea de comandos (`httpserver-cli`): comparte un archivo desde la terminal, elige un puerto libre y muestra las direcciones y los comandos de descarga.
+- Instalador, portable y línea de comandos nativos para Windows en ARM (`win-arm64`).
+
 ## [2.1.0] - 2026-12-23
 
 <p align="center">

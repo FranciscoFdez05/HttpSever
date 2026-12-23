@@ -1,0 +1,13 @@
+<Project>
+
+  <!-- Datos comunes de la aplicación de escritorio y la de línea de comandos. -->
+  <PropertyGroup>
+    <Version>2.2.0</Version>
+    <Authors>Francisco</Authors>
+    <Company>Francisco</Company>
+    <Copyright>Copyright © Francisco 2026</Copyright>
+    <RepositoryUrl>https://github.com/FranciscoFdez05/HttpSever</RepositoryUrl>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+</Project>

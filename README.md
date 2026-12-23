@@ -12,7 +12,7 @@
   <a href="LICENSE.txt"><img src="https://img.shields.io/badge/License-MIT-blue" alt="License: MIT"></a>
 </p>
 
-HttpServer comparte un archivo con otros equipos de tu red local en un par de clics: eliges el archivo, pulsas «Iniciar servidor» y copias el comando de descarga (`wget`, `curl`, PowerShell…) o abres la URL en cualquier navegador. Es una aplicación de escritorio para Windows, sin instalación ni configuración.
+HttpServer comparte un archivo con otros equipos de tu red local en un par de clics: eliges el archivo, pulsas «Iniciar servidor» y copias el comando de descarga (`wget`, `curl`, PowerShell…) o abres la URL en cualquier navegador. Es una aplicación de escritorio para Windows, sin configuración y con versión portable.
 
 <p align="center">
   <img src="img/HttpServerPrincipal.png" alt="Ventana principal de HttpServer">
@@ -34,23 +34,27 @@ HttpServer comparte un archivo con otros equipos de tu red local en un par de cl
 ## 🖥️ Requisitos
 
 - Windows 10 u 11.
-- [.NET Desktop Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0) para ejecutar, o el SDK de .NET 10 para compilar.
+- Las descargas de Releases ya incluyen .NET. Para compilar hace falta el SDK de .NET 10.
 
 ## ⚙️ Instalación
 
-Descarga el ejecutable desde [Releases](https://github.com/FranciscoFdez05/HttpSever/releases) o compílalo tú mismo:
+Descarga la versión que prefieras desde [Releases](https://github.com/FranciscoFdez05/HttpSever/releases/latest) (`X.Y.Z` es la versión):
+
+| | x64 (la mayoría de los PC) | ARM |
+|---|---|---|
+| **Instalador** | `HttpServer-X.Y.Z-win-x64-setup.exe` | `HttpServer-X.Y.Z-win-arm64-setup.exe` |
+| **Portable** | `HttpServer-X.Y.Z-win-x64-portable.exe` | `HttpServer-X.Y.Z-win-arm64-portable.exe` |
+| **Línea de comandos** | `httpserver-cli-X.Y.Z-win-x64.exe` | `httpserver-cli-X.Y.Z-win-arm64.exe` |
+
+O ejecútalo desde el código:
 
 ```bash
 git clone https://github.com/FranciscoFdez05/HttpSever.git
 cd HttpSever
-dotnet run -c Release
+dotnet run --project HttpSever.csproj -c Release
 ```
 
-Para generar un único `HttpServer.exe` (requiere el runtime de .NET instalado):
-
-```bash
-dotnet publish HttpSever.csproj -c Release -o publish
-```
+Para generar todos los archivos del release en `dist/` (requiere [Inno Setup](https://jrsoftware.org/isdl.php)), ejecuta `.\build.ps1`.
 
 ## 📋 Uso
 
@@ -73,6 +77,15 @@ curl -fL -o 'informe.pdf' 'http://192.168.1.20:8888/informe.pdf'
 Invoke-WebRequest -Uri 'http://192.168.1.20:8888/informe.pdf' -OutFile 'informe.pdf'
 ```
 
+### Línea de comandos
+
+```powershell
+httpserver-cli informe.pdf                # usa el primer puerto libre desde el 8888
+httpserver-cli informe.pdf --puerto 9000
+```
+
+Muestra las direcciones y los comandos de descarga. Pulsa **Ctrl+C** para detener el servidor.
+
 > [!NOTE]
 > La primera vez que inicies el servidor, Windows puede preguntar si permites el acceso a la red. Acepta en **redes privadas** para que otros equipos puedan conectarse.
 
@@ -93,6 +106,7 @@ HttpSever/
 │   ├── TiposMime.cs           Tipos de contenido por extensión
 │   ├── Configuracion.cs       Preferencias en %AppData%\HttpServer
 │   └── RegistroEventArgs.cs   Eventos de registro
+├── Cli/                       Aplicación de línea de comandos (httpserver-cli)
 ├── UI/
 │   ├── MainForm.cs            Ventana principal
 │   ├── MainForm.Designer.cs

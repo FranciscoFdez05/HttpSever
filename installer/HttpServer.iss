@@ -1,4 +1,4 @@
-﻿; Instalador de HttpServer (Inno Setup 6.3 o posterior). Lo compila build.ps1, que define Version, Origen y Destino.
+﻿; Instalador de HttpServer (Inno Setup 6.3 o posterior). Lo compila build.ps1, que define Version, Runtime, Origen y Destino.
 
 [Setup]
 ; AppId identifica la aplicación al actualizar: no debe cambiar entre versiones.
@@ -14,8 +14,13 @@ DisableProgramGroupPage=yes
 ; Por defecto se instala solo para el usuario actual, sin pedir permisos de administrador.
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog commandline
+#if Runtime == "win-arm64"
+ArchitecturesAllowed=arm64
+ArchitecturesInstallIn64BitMode=arm64
+#else
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+#endif
 MinVersion=10.0
 LicenseFile=..\LICENSE.txt
 SetupIconFile=..\Assets\logo.ico
@@ -24,7 +29,7 @@ WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
 OutputDir={#Destino}
-OutputBaseFilename=HttpServer-{#Version}-win-x64-setup
+OutputBaseFilename=HttpServer-{#Version}-{#Runtime}-setup
 
 [Languages]
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"

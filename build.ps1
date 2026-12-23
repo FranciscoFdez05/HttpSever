@@ -3,11 +3,12 @@
     Compila HttpServer y prepara en dist/ los archivos para GitHub Releases.
 
 .DESCRIPTION
-    Genera en dist/ (X.Y.Z es la versión de HttpSever.csproj):
-      HttpServer.exe                             Normal: muy pequeño; necesita .NET Desktop Runtime 10.
-      HttpServer-X.Y.Z-win-x64-portable.exe      Portable: todo incluido, funciona sin instalar nada.
-      HttpServer-X.Y.Z-win-x64-setup.exe       Instalador, con .NET incluido.
-      SHA256SUMS.txt                             Hashes para verificar las descargas.
+    Genera en dist/ (X.Y.Z es la versión de Directory.Build.props), para win-x64 y win-arm64:
+      HttpServer-X.Y.Z-<runtime>-setup.exe      Instalador.
+      HttpServer-X.Y.Z-<runtime>-portable.exe   Portable: funciona sin instalar nada.
+      httpserver-cli-X.Y.Z-<runtime>.exe        Línea de comandos.
+      SHA256SUMS.txt                            Hashes para verificar las descargas.
+    Todos incluyen .NET.
 
     Requiere el SDK de .NET 10 o posterior e Inno Setup 6.3 o posterior (https://jrsoftware.org/isdl.php).
 
@@ -26,8 +27,9 @@ $ErrorActionPreference = 'Stop'
 
 $root = $PSScriptRoot
 $project = Join-Path $root 'HttpSever.csproj'
+$cliProject = Join-Path $root 'Cli\HttpServer.Cli.csproj'
 $dist = Join-Path $root 'dist'
-$runtime = 'win-x64'
+$runtimes = 'win-x64', 'win-arm64'
 
 if (-not $Iscc) {
     $Iscc = @(
@@ -42,18 +44,13 @@ if (-not $Iscc -or -not (Test-Path $Iscc)) {
     throw 'No se encontró Inno Setup. Instálalo (https://jrsoftware.org/isdl.php) o indica la ruta con -Iscc.'
 }
 
-$version = ([xml](Get-Content $project -Raw -Encoding UTF8)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
-$prefix = "HttpServer-$version-$runtime"
+$version = ([xml](Get-Content (Join-Path $root 'Directory.Build.props') -Raw -Encoding UTF8)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
 $staging = Join-Path ([IO.Path]::GetTempPath()) ("HttpServer-" + [guid]::NewGuid())
 
-function Publish-Variant([string]$Name, [bool]$SelfContained, [bool]$Compress) {
-    Write-Host "Publicando variante $Name..." -ForegroundColor Cyan
-    $output = Join-Path $staging $Name
-    $arguments = @("-p:RuntimeIdentifier=$runtime", "-p:SelfContained=$SelfContained")
-    if ($SelfContained) {
-        $arguments += '-p:IncludeNativeLibrariesForSelfExtract=true', "-p:EnableCompressionInSingleFile=$Compress"
-    }
-    & dotnet publish $project -c Release @arguments -o $output --nologo --verbosity quiet | Out-Host
+function Publish-Variant([string]$Project, [string]$Name, [string]$Runtime, [string[]]$Options) {
+    Write-Host "Publicando $Name ($Runtime)..." -ForegroundColor Cyan
+    $output = Join-Path $staging "$Name-$Runtime"
+    & dotnet publish $Project -c Release "-p:RuntimeIdentifier=$Runtime" -p:SelfContained=true @Options -o $output --nologo --verbosity quiet | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish falló (código $LASTEXITCODE)." }
     return $output
 }
@@ -62,16 +59,18 @@ if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
 New-Item -ItemType Directory -Path $dist | Out-Null
 
 try {
-    $normal = Publish-Variant 'normal' $false $false
-    Copy-Item (Join-Path $normal 'HttpServer.exe') $dist
+    foreach ($runtime in $runtimes) {
+        $portable = Publish-Variant $project 'portable' $runtime '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:EnableCompressionInSingleFile=true'
+        Copy-Item (Join-Path $portable 'HttpServer.exe') (Join-Path $dist "HttpServer-$version-$runtime-portable.exe")
 
-    $portable = Publish-Variant 'portable' $true $true
-    Copy-Item (Join-Path $portable 'HttpServer.exe') (Join-Path $dist "$prefix-portable.exe")
+        $cli = Publish-Variant $cliProject 'cli' $runtime
+        Copy-Item (Join-Path $cli 'httpserver-cli.exe') (Join-Path $dist "httpserver-cli-$version-$runtime.exe")
 
-    # Sin comprimir: el instalador ya comprime, y así la aplicación instalada arranca antes.
-    $installed = Publish-Variant 'instalador' $true $false
-    & $Iscc /Qp "/DVersion=$version" "/DOrigen=$installed" "/DDestino=$dist" (Join-Path $root 'installer\HttpServer.iss')
-    if ($LASTEXITCODE -ne 0) { throw "Inno Setup falló (código $LASTEXITCODE)." }
+        # Sin comprimir: el instalador ya comprime, y así la aplicación instalada arranca antes.
+        $installed = Publish-Variant $project 'instalador' $runtime '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:EnableCompressionInSingleFile=false'
+        & $Iscc /Qp "/DVersion=$version" "/DRuntime=$runtime" "/DOrigen=$installed" "/DDestino=$dist" (Join-Path $root 'installer\HttpServer.iss')
+        if ($LASTEXITCODE -ne 0) { throw "Inno Setup falló (código $LASTEXITCODE)." }
+    }
 }
 finally {
     Remove-Item $staging -Recurse -Force -ErrorAction SilentlyContinue
