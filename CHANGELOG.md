@@ -17,8 +17,8 @@ Todos los cambios relevantes de HttpServer se documentan en este archivo.
 ### Añadido
 - Casilla «Automático» junto al puerto: comprueba qué puertos están ocupados, empezando por el 8888, y usa el primero libre. El puerto escrito a mano se conserva.
 - Botón «QR»: muestra un código QR para abrir la página de descarga con la cámara del móvil.
-- Versión portable (`HttpServer-v2.1.0-win-x64-portable.exe`): un único archivo que funciona sin instalar nada, tampoco .NET.
-- Instalador (`HttpServer-v2.1.0-win-x64-instalador.exe`): incluye .NET, no necesita permisos de administrador y crea el acceso en el menú Inicio.
+- Versión portable (`HttpServer-2.1.0-win-x64-portable.exe`): un único archivo que funciona sin instalar nada, tampoco .NET.
+- Instalador (`HttpServer-2.1.0-win-x64-setup.exe`): incluye .NET, no necesita permisos de administrador y crea el acceso en el menú Inicio.
 - Las descargas sin actividad durante 2 minutos se cortan (se pueden reanudar) y se limita a 128 el número de conexiones simultáneas.
 - Si el servidor deja de poder aceptar conexiones, se detiene, cierra el puerto y lo indica en el registro.
 

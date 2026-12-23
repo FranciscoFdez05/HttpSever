@@ -24,7 +24,7 @@ WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
 OutputDir={#Destino}
-OutputBaseFilename=HttpServer-v{#Version}-win-x64-instalador
+OutputBaseFilename=HttpServer-{#Version}-win-x64-setup
 
 [Languages]
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"

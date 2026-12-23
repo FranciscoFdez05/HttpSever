@@ -5,8 +5,8 @@
 .DESCRIPTION
     Genera en dist/ (X.Y.Z es la versión de HttpSever.csproj):
       HttpServer.exe                             Normal: muy pequeño; necesita .NET Desktop Runtime 10.
-      HttpServer-vX.Y.Z-win-x64-portable.exe     Portable: todo incluido, funciona sin instalar nada.
-      HttpServer-vX.Y.Z-win-x64-instalador.exe   Instalador, con .NET incluido.
+      HttpServer-X.Y.Z-win-x64-portable.exe      Portable: todo incluido, funciona sin instalar nada.
+      HttpServer-X.Y.Z-win-x64-setup.exe       Instalador, con .NET incluido.
       SHA256SUMS.txt                             Hashes para verificar las descargas.
 
     Requiere el SDK de .NET 10 o posterior e Inno Setup 6.3 o posterior (https://jrsoftware.org/isdl.php).
@@ -43,7 +43,7 @@ if (-not $Iscc -or -not (Test-Path $Iscc)) {
 }
 
 $version = ([xml](Get-Content $project -Raw -Encoding UTF8)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
-$prefix = "HttpServer-v$version-$runtime"
+$prefix = "HttpServer-$version-$runtime"
 $staging = Join-Path ([IO.Path]::GetTempPath()) ("HttpServer-" + [guid]::NewGuid())
 
 function Publish-Variant([string]$Name, [bool]$SelfContained, [bool]$Compress) {
