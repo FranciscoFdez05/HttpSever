@@ -30,7 +30,7 @@ namespace HttpServer.UI
 
             configuracion = Configuracion.Cargar();
             Icon = Recursos.CargarIcono();
-            Text = $"HttpServer {Version}";
+            Text = $"HttpServer v{Version}";
             statusVersion.Text = $"v{Version}";
 
             comboHerramienta.Items.AddRange(Enum.GetValues<TipoComando>().Cast<object>().ToArray());
@@ -533,6 +533,12 @@ namespace HttpServer.UI
         private void menuLimpiarRegistro_Click(object? sender, EventArgs e) => richTextBoxRegistro.Clear();
 
         #endregion
+
+        private void statusLicencias_Click(object? sender, EventArgs e)
+        {
+            using LicenciasForm ventanaLicencias = new();
+            ventanaLicencias.ShowDialog(this);
+        }
 
         #region Estado de la interfaz
 

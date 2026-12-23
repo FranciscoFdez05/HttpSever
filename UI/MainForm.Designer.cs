@@ -67,6 +67,7 @@ namespace HttpServer.UI
             statusEnviado = new ToolStripStatusLabel();
             statusConexiones = new ToolStripStatusLabel();
             statusVersion = new ToolStripStatusLabel();
+            statusLicencias = new ToolStripStatusLabel();
             timerEstadisticas = new System.Windows.Forms.Timer(components);
             toolTip = new ToolTip(components);
             tablaPrincipal.SuspendLayout();
@@ -494,7 +495,7 @@ namespace HttpServer.UI
             // barraEstado
             //
             barraEstado.SizingGrip = false;
-            barraEstado.Items.AddRange(new ToolStripItem[] { statusDescargas, statusEnviado, statusConexiones, statusVersion });
+            barraEstado.Items.AddRange(new ToolStripItem[] { statusDescargas, statusEnviado, statusConexiones, statusVersion, statusLicencias });
             barraEstado.Location = new Point(0, 619);
             barraEstado.Name = "barraEstado";
             barraEstado.Size = new Size(684, 22);
@@ -528,6 +529,14 @@ namespace HttpServer.UI
             statusVersion.Spring = true;
             statusVersion.Text = "v2.0.0";
             statusVersion.TextAlign = ContentAlignment.MiddleRight;
+            // 
+            // statusLicencias
+            // 
+            statusLicencias.IsLink = true;
+            statusLicencias.Name = "statusLicencias";
+            statusLicencias.Size = new Size(55, 17);
+            statusLicencias.Text = "Licencias";
+            statusLicencias.Click += statusLicencias_Click;
             //
             // timerEstadisticas
             //
@@ -614,6 +623,7 @@ namespace HttpServer.UI
         private ToolStripStatusLabel statusEnviado;
         private ToolStripStatusLabel statusConexiones;
         private ToolStripStatusLabel statusVersion;
+        private ToolStripStatusLabel statusLicencias;
         private System.Windows.Forms.Timer timerEstadisticas;
         private ToolTip toolTip;
     }

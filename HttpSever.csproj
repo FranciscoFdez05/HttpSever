@@ -15,7 +15,7 @@
 
   <PropertyGroup Label="Información del ensamblado">
     <Product>HttpServer</Product>
-    <Title>HttpServer</Title>
+    <AssemblyTitle>HttpServer - Comparte archivos en la red local</AssemblyTitle>
     <Description>Comparte archivos entre equipos de la misma red local mediante HTTP.</Description>
   </PropertyGroup>
 

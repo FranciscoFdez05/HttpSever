@@ -38,13 +38,15 @@ HttpServer comparte un archivo con otros equipos de tu red local en un par de cl
 
 ## ⚙️ Instalación
 
-Descarga la versión que prefieras desde [Releases](https://github.com/FranciscoFdez05/HttpSever/releases/latest) (`X.Y.Z` es la versión):
+Descarga la **v2.3.0** (o cualquier otra versión desde [Releases](https://github.com/FranciscoFdez05/HttpSever/releases)):
 
-| | x64 (la mayoría de los PC) | ARM |
-|---|---|---|
-| **Instalador** | `HttpServer-X.Y.Z-win-x64-setup.exe` | `HttpServer-X.Y.Z-win-arm64-setup.exe` |
-| **Portable** | `HttpServer-X.Y.Z-win-x64-portable.exe` | `HttpServer-X.Y.Z-win-arm64-portable.exe` |
-| **Línea de comandos** | `httpserver-cli-X.Y.Z-win-x64.exe` | `httpserver-cli-X.Y.Z-win-arm64.exe` |
+| | 64 bits | 32 bits | ARM |
+|---|---|---|---|
+| **Instalador** | [x64](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/HttpServer-v2.3.0-win-x64-setup.exe) | [x86](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/HttpServer-v2.3.0-win-x86-setup.exe) | [ARM64](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/HttpServer-v2.3.0-win-arm64-setup.exe) |
+| **Portable** | [x64](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/HttpServer-v2.3.0-win-x64-portable.exe) | [x86](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/HttpServer-v2.3.0-win-x86-portable.exe) | [ARM64](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/HttpServer-v2.3.0-win-arm64-portable.exe) |
+| **Línea de comandos** | [x64](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/httpserver-cli-v2.3.0-win-x64.exe) | [x86](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/httpserver-cli-v2.3.0-win-x86.exe) | [ARM64](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/httpserver-cli-v2.3.0-win-arm64.exe) |
+
+La mayoría de los PC son de 64 bits. El instalador crea el acceso en el menú Inicio y no necesita permisos de administrador; el portable es un único archivo que funciona sin instalar nada. Los hashes están en [SHA256SUMS](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/SHA256SUMS).
 
 O ejecútalo desde el código:
 
@@ -104,6 +106,7 @@ HttpSever/
 │   ├── GeneradorComandos.cs   Comandos wget, curl, PowerShell, certutil
 │   ├── UtilidadesRed.cs       Detección de IPs locales y formato de tamaños
 │   ├── TiposMime.cs           Tipos de contenido por extensión
+│   ├── Licencias.cs           Licencias incrustadas en el ejecutable
 │   ├── Configuracion.cs       Preferencias en %AppData%\HttpServer
 │   └── RegistroEventArgs.cs   Eventos de registro
 ├── Cli/                       Aplicación de línea de comandos (httpserver-cli)
@@ -111,10 +114,13 @@ HttpSever/
 │   ├── MainForm.cs            Ventana principal
 │   ├── MainForm.Designer.cs
 │   ├── QrForm.cs              Ventana con el código QR
+│   ├── LicenciasForm.cs       Ventana con las licencias
 │   ├── VistaQr.cs             Dibujo del código QR
 │   └── Recursos.cs            Carga del logo incrustado
 ├── Assets/                    Logo (SVG fuente, PNG e ICO)
-└── tools/GenerarLogo.ps1      Regenera logo.png y logo.ico
+├── installer/HttpServer.iss   Instalador (Inno Setup)
+├── build.ps1                  Genera los archivos del release en dist/
+└── tools/                     Logo y notas del release
 ```
 
 El servidor (`Core/ServidorArchivos`) no depende de WinForms: informa mediante el evento `Registro` y expone estadísticas que la interfaz consulta.
@@ -131,7 +137,7 @@ Las contribuciones son bienvenidas:
 
 ## 📄 Licencia
 
-Distribuido bajo la licencia incluida en [LICENSE.txt](LICENSE.txt).
+Distribuido bajo la licencia incluida en [LICENSE.txt](LICENSE.txt). Las de los componentes que incluye están en [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 ---
 

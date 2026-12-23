@@ -23,6 +23,7 @@ internal static class Program
           -p, --puerto <n>   Puerto (1-65535). Si se omite, usa el primero libre desde el 8888.
           -h, --help         Muestra esta ayuda.
           -v, --version      Muestra la versión.
+          --licencias        Muestra la licencia y las de los componentes incluidos.
 
         Pulsa Ctrl+C para detener el servidor.
         """;
@@ -43,7 +44,11 @@ internal static class Program
                     return CodigoCorrecto;
 
                 case "-v" or "--version":
-                    Console.WriteLine(Assembly.GetExecutingAssembly().GetName().Version?.ToString(3));
+                    Console.WriteLine($"v{Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}");
+                    return CodigoCorrecto;
+
+                case "--licencias":
+                    Console.WriteLine(Licencias.Texto);
                     return CodigoCorrecto;
 
                 case "-p" or "--puerto":

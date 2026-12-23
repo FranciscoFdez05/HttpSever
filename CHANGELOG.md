@@ -2,16 +2,27 @@
 
 Todos los cambios relevantes de HttpServer se documentan en este archivo.
 
-## [2.2.0] - 2026-12-23
+## [v2.3.0] - 2026-12-23
+
+### Cambiado
+- Los nombres de los archivos llevan una «v» delante de la versión: por ejemplo, `HttpServer-v2.3.0-win-x64-setup.exe` en lugar de `HttpServer-2.3.0-win-x64-setup.exe`. También la muestran el título de la ventana y `httpserver-cli --version`.
+- El editor que aparece en las propiedades de los archivos y en «Aplicaciones instaladas» de Windows pasa a ser FranciscoFdez05 en lugar de Francisco. Desde ahí también se llega a la página para informar de problemas y a la de nuevas versiones.
+- Los hashes para verificar las descargas se publican en el archivo `SHA256SUMS`, en lugar de en la descripción de la versión.
+
+### Añadido
+- Versiones para Windows de 32 bits (x86), que antes no tenía ninguna: instalador (`HttpServer-v2.3.0-win-x86-setup.exe`), portable (`HttpServer-v2.3.0-win-x86-portable.exe`) y línea de comandos (`httpserver-cli-v2.3.0-win-x86.exe`). El instalador x86 solo funciona en Windows de 32 bits; en los de 64 bits hay que usar el x64 o el ARM.
+- Enlace «Licencias» en la barra de estado: muestra la licencia de HttpServer y las de los componentes que incluye (.NET y QRCoder). En la línea de comandos se ven con `httpserver-cli --licencias`, y el instalador las copia junto al programa en `THIRD-PARTY-NOTICES.txt`.
+
+## [v2.2.0] - 2026-12-23
 
 ### Añadido
 - Versión de línea de comandos (`httpserver-cli`): comparte un archivo desde la terminal, elige un puerto libre y muestra las direcciones y los comandos de descarga.
 - Instalador, portable y línea de comandos nativos para Windows en ARM (`win-arm64`).
 
-## [2.1.0] - 2026-12-23
+## [v2.1.0] - 2026-12-23
 
 <p align="center">
-  <img src="img/HttpServerPrincipal.png" alt="Ventana principal de HttpServer 2.1.0">
+  <img src="img/HttpServerPrincipal.png" alt="Ventana principal de HttpServer">
   <img src="img/HttpServerQr.png" alt="Ventana con el código QR para descargar con el móvil">
 </p>
 
@@ -36,7 +47,7 @@ Todos los cambios relevantes de HttpServer se documentan en este archivo.
 - Las peticiones no pueden insertar saltos de línea en el registro.
 - Las preferencias se guardan de forma atómica.
 
-## [2.0.0] - 2026-10-19
+## [v2.0.0] - 2026-10-19
 
 ### Añadido
 - Logo e icono de la aplicación (ejecutable, ventana y página web).
@@ -62,6 +73,6 @@ Todos los cambios relevantes de HttpServer se documentan en este archivo.
 - Las peticiones mal formadas o que no llegan a tiempo se rechazan en lugar de dejar la conexión abierta.
 - Al detener el servidor o cerrar la ventana se cancelan correctamente las descargas en curso.
 
-## [1.0] - 2026-03-18
+## [v1.0] - 2026-03-18
 
 - Primera versión.

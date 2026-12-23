@@ -10,6 +10,7 @@
     <ApplicationIcon>..\Assets\logo.ico</ApplicationIcon>
     <SatelliteResourceLanguages>es</SatelliteResourceLanguages>
     <Product>HttpServer</Product>
+    <AssemblyTitle>HttpServer - Línea de comandos</AssemblyTitle>
     <Description>Comparte un archivo en la red local desde la línea de comandos.</Description>
   </PropertyGroup>
 

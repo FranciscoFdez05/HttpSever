@@ -3,11 +3,11 @@
     Compila HttpServer y prepara en dist/ los archivos para GitHub Releases.
 
 .DESCRIPTION
-    Genera en dist/ (X.Y.Z es la versión de Directory.Build.props), para win-x64 y win-arm64:
-      HttpServer-X.Y.Z-<runtime>-setup.exe      Instalador.
-      HttpServer-X.Y.Z-<runtime>-portable.exe   Portable: funciona sin instalar nada.
-      httpserver-cli-X.Y.Z-<runtime>.exe        Línea de comandos.
-      SHA256SUMS.txt                            Hashes para verificar las descargas.
+    Genera en dist/ (X.Y.Z es la versión de Directory.Build.props), para win-x64, win-x86 y win-arm64:
+      HttpServer-vX.Y.Z-<runtime>-setup.exe     Instalador.
+      HttpServer-vX.Y.Z-<runtime>-portable.exe  Portable: funciona sin instalar nada.
+      httpserver-cli-vX.Y.Z-<runtime>.exe       Línea de comandos.
+      SHA256SUMS                                Hashes para verificar las descargas.
     Todos incluyen .NET.
 
     Requiere el SDK de .NET 10 o posterior e Inno Setup 6.3 o posterior (https://jrsoftware.org/isdl.php).
@@ -29,7 +29,7 @@ $root = $PSScriptRoot
 $project = Join-Path $root 'HttpSever.csproj'
 $cliProject = Join-Path $root 'Cli\HttpServer.Cli.csproj'
 $dist = Join-Path $root 'dist'
-$runtimes = 'win-x64', 'win-arm64'
+$runtimes = 'win-x64', 'win-x86', 'win-arm64'
 
 if (-not $Iscc) {
     $Iscc = @(
@@ -61,10 +61,10 @@ New-Item -ItemType Directory -Path $dist | Out-Null
 try {
     foreach ($runtime in $runtimes) {
         $portable = Publish-Variant $project 'portable' $runtime '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:EnableCompressionInSingleFile=true'
-        Copy-Item (Join-Path $portable 'HttpServer.exe') (Join-Path $dist "HttpServer-$version-$runtime-portable.exe")
+        Copy-Item (Join-Path $portable 'HttpServer.exe') (Join-Path $dist "HttpServer-v$version-$runtime-portable.exe")
 
         $cli = Publish-Variant $cliProject 'cli' $runtime
-        Copy-Item (Join-Path $cli 'httpserver-cli.exe') (Join-Path $dist "httpserver-cli-$version-$runtime.exe")
+        Copy-Item (Join-Path $cli 'httpserver-cli.exe') (Join-Path $dist "httpserver-cli-v$version-$runtime.exe")
 
         # Sin comprimir: el instalador ya comprime, y así la aplicación instalada arranca antes.
         $installed = Publish-Variant $project 'instalador' $runtime '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:EnableCompressionInSingleFile=false'
@@ -79,7 +79,7 @@ finally {
 $hashes = Get-ChildItem $dist -Filter *.exe | ForEach-Object {
     '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
 }
-[IO.File]::WriteAllLines((Join-Path $dist 'SHA256SUMS.txt'), [string[]]$hashes)
+[IO.File]::WriteAllText((Join-Path $dist 'SHA256SUMS'), ($hashes -join "`n") + "`n")
 
-Write-Host "HttpServer $version listo en $dist" -ForegroundColor Green
+Write-Host "HttpServer v$version listo en $dist" -ForegroundColor Green
 Get-ChildItem $dist -File | ForEach-Object { '  {0,-45} {1,8:N1} MB' -f $_.Name, ($_.Length / 1MB) }

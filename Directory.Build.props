@@ -2,12 +2,18 @@
 
   <!-- Datos comunes de la aplicación de escritorio y la de línea de comandos. -->
   <PropertyGroup>
-    <Version>2.2.0</Version>
-    <Authors>Francisco</Authors>
-    <Company>Francisco</Company>
-    <Copyright>Copyright © Francisco 2026</Copyright>
+    <Version>2.3.0</Version>
+    <Authors>FranciscoFdez05</Authors>
+    <Company>FranciscoFdez05</Company>
+    <Copyright>© 2026 FranciscoFdez05</Copyright>
     <RepositoryUrl>https://github.com/FranciscoFdez05/HttpSever</RepositoryUrl>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
+
+  <!-- Van dentro de cada .exe para que también las lleven el portable y la línea de comandos. -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)LICENSE.txt" LogicalName="HttpServer.LICENSE.txt" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)THIRD-PARTY-NOTICES.txt" LogicalName="HttpServer.THIRD-PARTY-NOTICES.txt" />
+  </ItemGroup>
 
 </Project>
