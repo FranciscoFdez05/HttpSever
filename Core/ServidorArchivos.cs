@@ -5,22 +5,26 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace HttpServer.Core;
 
 /// <summary>
-/// Servidor HTTP/1.1 mínimo que publica un único archivo en la red local.
+/// Servidor HTTP/1.1 mínimo que publica archivos en la red local y, si se activa, también los recibe.
 /// </summary>
 /// <remarks>
-/// Rutas disponibles:
+/// Rutas disponibles, todas precedidas de <c>/{clave}</c> si se ha elegido una:
 /// <list type="bullet">
-///   <item><c>/</c>: página HTML con el enlace de descarga.</item>
-///   <item><c>/{nombre-del-archivo}</c>: el archivo, con soporte de descargas parciales (Range) para reanudar.</item>
+///   <item><c>/</c>: página HTML con los archivos.</item>
+///   <item><c>/?zip</c>: todo en un ZIP generado al vuelo.</item>
+///   <item><c>/?sha256</c>: hashes SHA-256 de los archivos.</item>
+///   <item><c>/{ruta}</c>: un archivo, con soporte de descargas parciales (Range) para reanudar.</item>
+///   <item><c>PUT /{nombre}</c>: recibe un archivo, si hay carpeta de recepción.</item>
 /// </list>
 /// Cada conexión atiende una única petición (<c>Connection: close</c>).
 /// </remarks>
-public sealed class ServidorArchivos : IAsyncDisposable
+public sealed partial class ServidorArchivos : IAsyncDisposable
 {
     private const int LongitudMaximaCabeceras = 16 * 1024;
     private const int TamanoBuffer = 128 * 1024;
@@ -29,6 +33,10 @@ public sealed class ServidorArchivos : IAsyncDisposable
     private const int MaximoConexiones = 128;
     private const int MaximoErroresAceptacion = 10;
     private const int LongitudMaximaResumen = 200;
+
+    // Por encima de estos límites, los hashes solo se calculan cuando alguien los pide.
+    private const long TamanoMaximoHashInicial = 2L * 1024 * 1024 * 1024;
+    private const int ArchivosMaximosHashInicial = 20;
 
     /// <summary>Tiempo sin avanzar tras el que se corta una descarga (cliente colgado o sin red).</summary>
     private static readonly TimeSpan TiempoMaximoInactividad = TimeSpan.FromMinutes(2);
@@ -44,15 +52,27 @@ public sealed class ServidorArchivos : IAsyncDisposable
     private long siguienteIdConexion;
     private int descargasCompletadas;
     private long bytesEnviados;
+    private int finalizando;
 
-    public ServidorArchivos(string rutaArchivo, int puerto)
+    private readonly OpcionesServidor opciones;
+    private readonly ConcurrentDictionary<long, Transferencia> transferencias = new();
+    private long siguienteIdTransferencia;
+    private readonly CalculadoraHash hashes = new();
+    private readonly RegistroDescargas registroDescargas = new();
+    private readonly ConcurrentDictionary<string, bool> archivosDescargados = new(StringComparer.Ordinal);
+
+    /// <exception cref="FileNotFoundException">Alguno de los archivos o carpetas no existe.</exception>
+    public ServidorArchivos(OpcionesServidor opciones)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(rutaArchivo);
-        ArgumentOutOfRangeException.ThrowIfLessThan(puerto, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(puerto, IPEndPoint.MaxPort);
+        ArgumentOutOfRangeException.ThrowIfLessThan(opciones.Puerto, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(opciones.Puerto, IPEndPoint.MaxPort);
 
-        RutaArchivo = Path.GetFullPath(rutaArchivo);
-        Puerto = puerto;
+        this.opciones = opciones;
+        Contenido = new ContenidoCompartido(opciones.Rutas);
+        if (Contenido.Vacio && opciones.CarpetaRecepcion == null)
+        {
+            throw new ArgumentException(Textos.T("No hay nada que compartir.", "There is nothing to share."));
+        }
     }
 
     /// <summary>
@@ -67,11 +87,20 @@ public sealed class ServidorArchivos : IAsyncDisposable
     /// </summary>
     public event EventHandler? Fallo;
 
-    public string RutaArchivo { get; }
+    /// <summary>
+    /// Se produce cuando el servidor ha terminado por sí mismo (descarga completada o tiempo agotado)
+    /// y ya no quedan conexiones. Se invoca desde un hilo del pool.
+    /// </summary>
+    public event EventHandler? ParadaAutomatica;
 
-    public string NombreArchivo => Path.GetFileName(RutaArchivo);
+    public ContenidoCompartido Contenido { get; }
 
-    public int Puerto { get; }
+    public int Puerto => opciones.Puerto;
+
+    public string? Clave => opciones.Clave;
+
+    /// <summary>Descargas y subidas en curso, por orden de llegada.</summary>
+    public IReadOnlyList<Transferencia> Transferencias => [.. transferencias.OrderBy(t => t.Key).Select(t => t.Value)];
 
     public bool Activo => Volatile.Read(ref listener) != null;
 
@@ -84,23 +113,19 @@ public sealed class ServidorArchivos : IAsyncDisposable
     /// <summary>
     /// Empieza a escuchar en todas las interfaces IPv4.
     /// </summary>
-    /// <exception cref="FileNotFoundException">El archivo ya no existe.</exception>
     /// <exception cref="SocketException">El puerto está ocupado o no se tiene permiso para usarlo.</exception>
     public void Iniciar()
     {
         if (listener != null)
         {
-            throw new InvalidOperationException("El servidor ya está iniciado.");
+            throw new InvalidOperationException(Textos.T("El servidor ya está iniciado.", "The server is already running."));
         }
 
-        FileInfo archivo = new(RutaArchivo);
-        if (!archivo.Exists)
+        if (opciones.CarpetaRecepcion != null)
         {
-            throw new FileNotFoundException("El archivo seleccionado no existe.", RutaArchivo);
+            // Antes de abrir el puerto: si no se puede crear, no queda nada que cerrar.
+            Directory.CreateDirectory(opciones.CarpetaRecepcion);
         }
-
-        // Se consulta antes de abrir el puerto: si el archivo desaparece, no queda nada que cerrar.
-        long longitud = archivo.Length;
 
         TcpListener nuevo = new(IPAddress.Any, Puerto) { ExclusiveAddressUse = true };
         try
@@ -115,12 +140,39 @@ public sealed class ServidorArchivos : IAsyncDisposable
 
         CancellationTokenSource cts = new();
         tareaParada = null;
+        finalizando = 0;
         cancelacion = cts;
         listener = nuevo;
         tareaAceptacion = Task.Run(() => BucleAceptacionAsync(nuevo, cts.Token));
 
-        Registrar(NivelRegistro.Exito, $"Servidor escuchando en 0.0.0.0:{Puerto}");
-        Registrar(NivelRegistro.Info, $"Archivo publicado: {archivo.Name} ({UtilidadesRed.FormatearTamano(longitud)})");
+        Registrar(NivelRegistro.Exito, Textos.T($"Servidor escuchando en 0.0.0.0:{Puerto}", $"Server listening on 0.0.0.0:{Puerto}"));
+        if (opciones.CarpetaRecepcion != null)
+        {
+            Registrar(NivelRegistro.Info, Textos.T($"Los archivos recibidos se guardan en {opciones.CarpetaRecepcion}", $"Received files are saved to {opciones.CarpetaRecepcion}"));
+            if (Clave == null)
+            {
+                Registrar(NivelRegistro.Advertencia, Textos.T(
+                    "Sin clave en el enlace, cualquiera de la red puede enviarte archivos.",
+                    "Without a key in the link, anyone on the network can send you files."));
+            }
+        }
+
+        if (!Contenido.Vacio)
+        {
+            _ = Task.Run(() => DescribirContenidoAsync(cts.Token));
+        }
+
+        if (opciones.LimiteTiempo is TimeSpan limite)
+        {
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(limite, cts.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                if (!cts.IsCancellationRequested)
+                {
+                    PararAutomaticamente(Textos.T("Se ha cumplido el tiempo límite.", "The time limit has been reached."));
+                }
+            });
+        }
     }
 
     /// <summary>
@@ -129,12 +181,6 @@ public sealed class ServidorArchivos : IAsyncDisposable
     /// </summary>
     public void CerrarPuerto()
     {
-        TcpListener? actual = Interlocked.Exchange(ref listener, null);
-        if (actual == null)
-        {
-            return;
-        }
-
         try
         {
             cancelacion?.Cancel();
@@ -144,13 +190,74 @@ public sealed class ServidorArchivos : IAsyncDisposable
             // Un fallo al cancelar una descarga no debe impedir cerrar el puerto.
         }
 
+        CerrarEscucha();
+    }
+
+    private void CerrarEscucha()
+    {
         try
         {
-            actual.Stop();
+            Interlocked.Exchange(ref listener, null)?.Stop();
         }
         catch (SocketException)
         {
             // El socket ya no era válido.
+        }
+    }
+
+    /// <summary>
+    /// Deja de aceptar conexiones y, cuando acaban las que hay en curso, avisa con <see cref="ParadaAutomatica"/>.
+    /// </summary>
+    private void PararAutomaticamente(string motivo)
+    {
+        if (Interlocked.Exchange(ref finalizando, 1) != 0 || cancelacion is not { IsCancellationRequested: false } cts)
+        {
+            return;
+        }
+
+        CerrarEscucha();
+        Registrar(NivelRegistro.Info, motivo);
+        _ = Task.Run(async () =>
+        {
+            if (tareaAceptacion != null)
+            {
+                await tareaAceptacion.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            }
+            await Task.WhenAll(conexiones.Values.Select(c => c.Tarea)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            if (!cts.IsCancellationRequested)
+            {
+                ParadaAutomatica?.Invoke(this, EventArgs.Empty);
+            }
+        });
+    }
+
+    /// <summary>Muestra en el registro lo que se comparte y, si no es demasiado, sus hashes.</summary>
+    private async Task DescribirContenidoAsync(CancellationToken token)
+    {
+        try
+        {
+            List<ArchivoCompartido> archivos = [.. Contenido.Listar()];
+            long total = archivos.Sum(a => a.Archivo.Length);
+            Registrar(NivelRegistro.Info, Contenido.EsArchivoUnico
+                ? Textos.T($"Archivo publicado: {Contenido.Nombre} ({UtilidadesRed.FormatearTamano(total)})", $"Sharing file: {Contenido.Nombre} ({UtilidadesRed.FormatearTamano(total)})")
+                : Textos.T($"Archivos publicados: {archivos.Count} ({UtilidadesRed.FormatearTamano(total)})", $"Sharing files: {archivos.Count} ({UtilidadesRed.FormatearTamano(total)})"));
+
+            if (archivos.Count <= ArchivosMaximosHashInicial && total <= TamanoMaximoHashInicial)
+            {
+                foreach (ArchivoCompartido archivo in archivos)
+                {
+                    string hash = await hashes.ObtenerAsync(archivo.Archivo, token).ConfigureAwait(false);
+                    Registrar(NivelRegistro.Info, $"SHA-256 {archivo.RutaPublica}: {hash}");
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // El servidor se ha detenido.
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Registrar(NivelRegistro.Advertencia, Textos.T($"No se pudo leer un archivo compartido: {ex.Message}", $"Could not read a shared file: {ex.Message}"));
         }
     }
 
@@ -187,14 +294,14 @@ public sealed class ServidorArchivos : IAsyncDisposable
                 CerrarBruscamente(cliente);
             }
 
-            Registrar(NivelRegistro.Advertencia, "Algunas conexiones no respondían y se han cerrado a la fuerza.");
+            Registrar(NivelRegistro.Advertencia, Textos.T("Algunas conexiones no respondían y se han cerrado a la fuerza.", "Some connections were not responding and were forced to close."));
         }
         catch (Exception ex)
         {
-            Registrar(NivelRegistro.Advertencia, $"Error al cerrar las conexiones: {ex.Message}");
+            Registrar(NivelRegistro.Advertencia, Textos.T($"Error al cerrar las conexiones: {ex.Message}", $"Error closing connections: {ex.Message}"));
         }
 
-        Registrar(NivelRegistro.Info, $"Servidor detenido. Puerto {Puerto} cerrado.");
+        Registrar(NivelRegistro.Info, Textos.T($"Servidor detenido. Puerto {Puerto} cerrado.", $"Server stopped. Port {Puerto} closed."));
     }
 
     /// <summary>
@@ -228,7 +335,7 @@ public sealed class ServidorArchivos : IAsyncDisposable
             {
                 cliente = await escucha.AcceptTcpClientAsync(token).ConfigureAwait(false);
             }
-            catch (Exception) when (token.IsCancellationRequested)
+            catch (Exception) when (token.IsCancellationRequested || Volatile.Read(ref finalizando) != 0)
             {
                 break;
             }
@@ -243,13 +350,13 @@ public sealed class ServidorArchivos : IAsyncDisposable
                 if (erroresSeguidos >= MaximoErroresAceptacion || ex is ObjectDisposedException)
                 {
                     CerrarPuerto();
-                    Registrar(NivelRegistro.Error, $"El servidor ya no puede aceptar conexiones y se ha detenido: {ex.Message}");
+                    Registrar(NivelRegistro.Error, Textos.T($"El servidor ya no puede aceptar conexiones y se ha detenido: {ex.Message}", $"The server can no longer accept connections and has stopped: {ex.Message}"));
                     Fallo?.Invoke(this, EventArgs.Empty);
                     break;
                 }
 
                 // Espera creciente para no saturar la CPU ni el registro si el error persiste.
-                Registrar(NivelRegistro.Error, $"Error aceptando conexión: {ex.Message}");
+                Registrar(NivelRegistro.Error, Textos.T($"Error aceptando conexión: {ex.Message}", $"Error accepting a connection: {ex.Message}"));
                 await Task.Delay(100 * erroresSeguidos, token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 continue;
             }
@@ -263,7 +370,7 @@ public sealed class ServidorArchivos : IAsyncDisposable
                 if (ultimoAvisoSaturacion == long.MinValue || ahora - ultimoAvisoSaturacion > 5000)
                 {
                     ultimoAvisoSaturacion = ahora;
-                    Registrar(NivelRegistro.Advertencia, $"Límite de {MaximoConexiones} conexiones simultáneas alcanzado; se rechazan las nuevas.");
+                    Registrar(NivelRegistro.Advertencia, Textos.T($"Límite de {MaximoConexiones} conexiones simultáneas alcanzado; se rechazan las nuevas.", $"Limit of {MaximoConexiones} simultaneous connections reached; new ones are rejected."));
                 }
                 continue;
             }
@@ -279,7 +386,7 @@ public sealed class ServidorArchivos : IAsyncDisposable
     {
         using (cliente)
         {
-            string ip = "desconocida";
+            string ip = "?";
 
             try
             {
@@ -297,20 +404,20 @@ public sealed class ServidorArchivos : IAsyncDisposable
                     }
                     catch (FormatException ex)
                     {
-                        Registrar(NivelRegistro.Advertencia, $"{ip} solicitud no válida: {ex.Message}");
-                        await EnviarTextoAsync(flujo, 400, "Bad Request", "Solicitud no válida.", false, token).ConfigureAwait(false);
+                        Registrar(NivelRegistro.Advertencia, Textos.T($"{ip} solicitud no válida: {ex.Message}", $"{ip} invalid request: {ex.Message}"));
+                        await EnviarTextoAsync(flujo, 400, "Bad Request", Textos.T("Solicitud no válida.", "Bad request."), false, token).ConfigureAwait(false);
                         return;
                     }
                     catch (OperationCanceledException) when (!token.IsCancellationRequested)
                     {
-                        Registrar(NivelRegistro.Advertencia, $"{ip} no envió la solicitud a tiempo; conexión cerrada.");
+                        Registrar(NivelRegistro.Advertencia, Textos.T($"{ip} no envió la solicitud a tiempo; conexión cerrada.", $"{ip} did not send its request in time; connection closed."));
                         return;
                     }
                 }
 
                 if (solicitud != null)
                 {
-                    await ProcesarAsync(solicitud, flujo, ip, token).ConfigureAwait(false);
+                    await ProcesarAsync(solicitud, cliente, flujo, ip, token).ConfigureAwait(false);
                 }
             }
             catch (Exception ex) when (ex is OperationCanceledException or IOException or SocketException)
@@ -321,7 +428,7 @@ public sealed class ServidorArchivos : IAsyncDisposable
             {
                 if (!token.IsCancellationRequested)
                 {
-                    Registrar(NivelRegistro.Error, $"Error atendiendo a {ip}: {ex.Message}");
+                    Registrar(NivelRegistro.Error, Textos.T($"Error atendiendo a {ip}: {ex.Message}", $"Error serving {ip}: {ex.Message}"));
                 }
             }
 
@@ -333,51 +440,114 @@ public sealed class ServidorArchivos : IAsyncDisposable
         }
     }
 
-    private async Task ProcesarAsync(SolicitudHttp solicitud, NetworkStream flujo, string ip, CancellationToken token)
+    private async Task ProcesarAsync(SolicitudHttp solicitud, TcpClient cliente, NetworkStream flujo, string ip, CancellationToken token)
     {
-        string resumen = $"{ip} \"{LimpiarParaRegistro($"{solicitud.Metodo} {solicitud.Ruta}")}\"";
         bool soloCabeceras = solicitud.Metodo == "HEAD";
+        bool ingles = Textos.PrefiereIngles(solicitud.Cabecera("Accept-Language"));
+        string T(string es, string en) => ingles ? en : es;
+
+        if (!QuitarClave(solicitud.Ruta, out string ruta))
+        {
+            // No se registra la ruta pedida: podría ser la clave con una errata.
+            if (solicitud.Ruta != "/favicon.ico")
+            {
+                Registrar(NivelRegistro.Advertencia, Textos.T($"{ip} 404 — sin la clave del enlace", $"{ip} 404 — missing the key in the link"));
+            }
+            await EnviarTextoAsync(flujo, 404, "Not Found",
+                T("No encontrado. Comprueba que has abierto el enlace completo.", "Not found. Check that you opened the full link."), soloCabeceras, token).ConfigureAwait(false);
+            return;
+        }
+
+        string resumen = $"{ip} \"{LimpiarParaRegistro($"{solicitud.Metodo} /{ruta}{(solicitud.Consulta.Length > 0 ? "?" + solicitud.Consulta : string.Empty)}")}\"";
+
+        if (solicitud.Metodo == "PUT" && opciones.CarpetaRecepcion != null)
+        {
+            await RecibirArchivoAsync(solicitud, cliente, flujo, ruta, ip, resumen, T, token).ConfigureAwait(false);
+            return;
+        }
 
         if (solicitud.Metodo is not ("GET" or "HEAD"))
         {
             Registrar(NivelRegistro.Advertencia, $"{resumen} 405");
-            await EnviarTextoAsync(flujo, 405, "Method Not Allowed", "Método no permitido.", false, token, "Allow: GET, HEAD").ConfigureAwait(false);
+            await EnviarTextoAsync(flujo, 405, "Method Not Allowed", T("Método no permitido.", "Method not allowed."), false, token,
+                opciones.CarpetaRecepcion != null ? "Allow: GET, HEAD, PUT" : "Allow: GET, HEAD").ConfigureAwait(false);
             return;
         }
 
-        if (solicitud.Ruta == "/favicon.ico")
+        if (ruta.Length == 0)
         {
-            await EnviarTextoAsync(flujo, 404, "Not Found", "No encontrado.", soloCabeceras, token).ConfigureAwait(false);
-            return;
-        }
+            if (Clave != null && !solicitud.Ruta.EndsWith('/'))
+            {
+                // Sin la barra final, los enlaces relativos de la página no funcionarían.
+                await EnviarTextoAsync(flujo, 301, "Moved Permanently", string.Empty, soloCabeceras, token, $"Location: /{Clave}/").ConfigureAwait(false);
+                return;
+            }
 
-        FileInfo archivo = new(RutaArchivo);
-        if (!archivo.Exists)
-        {
-            Registrar(NivelRegistro.Error, $"{resumen} 404 — el archivo publicado ya no existe en disco.");
-            await EnviarTextoAsync(flujo, 404, "Not Found", "Archivo no disponible.", soloCabeceras, token).ConfigureAwait(false);
-            return;
-        }
+            switch (solicitud.Consulta)
+            {
+                case "zip" when !Contenido.Vacio:
+                    await EnviarZipAsync(solicitud, flujo, ip, resumen, soloCabeceras, token).ConfigureAwait(false);
+                    return;
 
-        if (solicitud.Ruta == "/")
-        {
-            byte[] html = Encoding.UTF8.GetBytes(PaginaIndice.Generar(archivo));
-            await EnviarRespuestaAsync(flujo, 200, "OK", "text/html; charset=utf-8", html, soloCabeceras, token).ConfigureAwait(false);
+                case "sha256" when !Contenido.Vacio:
+                    await EnviarHashesAsync(flujo, resumen, soloCabeceras, token).ConfigureAwait(false);
+                    return;
+            }
+
+            byte[] html = Encoding.UTF8.GetBytes(PaginaIndice.Generar(Contenido, hashes.Conocido, opciones.CarpetaRecepcion != null ? opciones.TamanoMaximoSubida : null, ingles));
+            await EnviarRespuestaAsync(flujo, 200, "OK", "text/html; charset=utf-8", html, soloCabeceras, token, PaginaIndice.Cabeceras).ConfigureAwait(false);
             Registrar(NivelRegistro.Peticion, $"{resumen} 200");
             return;
         }
 
-        if (!string.Equals(solicitud.Ruta, "/" + archivo.Name, StringComparison.Ordinal))
+        FileInfo? archivo = Contenido.Resolver(ruta);
+        if (archivo == null)
         {
-            Registrar(NivelRegistro.Advertencia, $"{resumen} 404");
-            await EnviarTextoAsync(flujo, 404, "Not Found", "Archivo no encontrado.", soloCabeceras, token).ConfigureAwait(false);
+            if (ruta != "favicon.ico")
+            {
+                Registrar(NivelRegistro.Advertencia, $"{resumen} 404");
+            }
+            await EnviarTextoAsync(flujo, 404, "Not Found", T("Archivo no encontrado.", "File not found."), soloCabeceras, token).ConfigureAwait(false);
             return;
         }
 
-        await EnviarArchivoAsync(solicitud, flujo, archivo, resumen, soloCabeceras, token).ConfigureAwait(false);
+        await EnviarArchivoAsync(solicitud, flujo, archivo, ruta, ip, resumen, soloCabeceras, token).ConfigureAwait(false);
     }
 
-    private async Task EnviarArchivoAsync(SolicitudHttp solicitud, NetworkStream flujo, FileInfo archivo, string resumen, bool soloCabeceras, CancellationToken token)
+    /// <summary>
+    /// Separa la clave de la ruta. Devuelve false si se exige una clave y no es la correcta.
+    /// </summary>
+    private bool QuitarClave(string rutaCompleta, out string ruta)
+    {
+        ruta = rutaCompleta[1..];
+        if (Clave == null)
+        {
+            return true;
+        }
+
+        string[] partes = ruta.Split('/', 2);
+        ruta = partes.Length == 2 ? partes[1] : string.Empty;
+        return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(partes[0]), Encoding.UTF8.GetBytes(Clave));
+    }
+
+    private Transferencia IniciarTransferencia(string ip, string nombre, long? total, bool esSubida, out long id)
+    {
+        Transferencia transferencia = new(ip, nombre, total, esSubida);
+        id = Interlocked.Increment(ref siguienteIdTransferencia);
+        transferencias[id] = transferencia;
+        return transferencia;
+    }
+
+    private void ComprobarTodoDescargado(string rutaPublica)
+    {
+        archivosDescargados[rutaPublica] = true;
+        if (opciones.DetenerTrasDescarga && Contenido.Listar().All(a => archivosDescargados.ContainsKey(a.RutaPublica)))
+        {
+            PararAutomaticamente(Textos.T("Descarga completada: el servidor se detiene.", "Download completed: the server is stopping."));
+        }
+    }
+
+    private async Task EnviarArchivoAsync(SolicitudHttp solicitud, NetworkStream flujo, FileInfo archivo, string rutaPublica, string ip, string resumen, bool soloCabeceras, CancellationToken token)
     {
         FileStream lectura;
         try
@@ -387,8 +557,8 @@ public sealed class ServidorArchivos : IAsyncDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Registrar(NivelRegistro.Error, $"{resumen} 500 — no se pudo abrir el archivo: {ex.Message}");
-            await EnviarTextoAsync(flujo, 500, "Internal Server Error", "No se pudo leer el archivo.", soloCabeceras, token).ConfigureAwait(false);
+            Registrar(NivelRegistro.Error, Textos.T($"{resumen} 500 — no se pudo abrir el archivo: {ex.Message}", $"{resumen} 500 — could not open the file: {ex.Message}"));
+            await EnviarTextoAsync(flujo, 500, "Internal Server Error", Textos.T("No se pudo leer el archivo.", "The file could not be read."), soloCabeceras, token).ConfigureAwait(false);
             return;
         }
 
@@ -415,7 +585,7 @@ public sealed class ServidorArchivos : IAsyncDisposable
 
                     case ResultadoRango.NoSatisfacible:
                         Registrar(NivelRegistro.Advertencia, $"{resumen} 416");
-                        await EnviarTextoAsync(flujo, 416, "Range Not Satisfiable", "Rango no satisfacible.", soloCabeceras, token,
+                        await EnviarTextoAsync(flujo, 416, "Range Not Satisfiable", Textos.T("Rango no satisfacible.", "Range not satisfiable."), soloCabeceras, token,
                             $"Content-Range: bytes */{longitud}").ConfigureAwait(false);
                         return;
                 }
@@ -445,13 +615,13 @@ public sealed class ServidorArchivos : IAsyncDisposable
                 return;
             }
 
-            string detalle = parcial ? $" desde el byte {inicio:N0}" : string.Empty;
-            Registrar(NivelRegistro.Peticion, $"{resumen} {codigo} — enviando {UtilidadesRed.FormatearTamano(cantidad)}{detalle}");
+            string detalle = parcial ? Textos.T($" desde el byte {inicio:N0}", $" from byte {inicio:N0}") : string.Empty;
+            Registrar(NivelRegistro.Peticion, Textos.T($"{resumen} {codigo} — enviando {UtilidadesRed.FormatearTamano(cantidad)}{detalle}", $"{resumen} {codigo} — sending {UtilidadesRed.FormatearTamano(cantidad)}{detalle}"));
 
             lectura.Seek(inicio, SeekOrigin.Begin);
             byte[] buffer = ArrayPool<byte>.Shared.Rent(TamanoBuffer);
             long restante = cantidad;
-            Stopwatch cronometro = Stopwatch.StartNew();
+            Transferencia transferencia = IniciarTransferencia(ip, archivo.Name, cantidad, false, out long idTransferencia);
             string motivo = string.Empty;
             using CancellationTokenSource limite = CancellationTokenSource.CreateLinkedTokenSource(token);
 
@@ -468,18 +638,19 @@ public sealed class ServidorArchivos : IAsyncDisposable
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
-                        motivo = $" — error leyendo el archivo: {ex.Message}";
+                        motivo = Textos.T($" — error leyendo el archivo: {ex.Message}", $" — error reading the file: {ex.Message}");
                         break;
                     }
 
                     if (leidos == 0)
                     {
-                        motivo = " — el archivo se ha acortado durante la descarga";
+                        motivo = Textos.T(" — el archivo se ha acortado durante la descarga", " — the file got shorter during the download");
                         break;
                     }
 
                     await flujo.WriteAsync(buffer.AsMemory(0, leidos), limite.Token).ConfigureAwait(false);
                     restante -= leidos;
+                    transferencia.Sumar(leidos);
                     Interlocked.Add(ref bytesEnviados, leidos);
                 }
             }
@@ -488,32 +659,38 @@ public sealed class ServidorArchivos : IAsyncDisposable
                 // Se informa más abajo como descarga interrumpida.
                 if (limite.IsCancellationRequested && !token.IsCancellationRequested)
                 {
-                    motivo = " — sin actividad durante demasiado tiempo";
+                    motivo = Textos.T(" — sin actividad durante demasiado tiempo", " — no activity for too long");
                 }
             }
             finally
             {
                 ArrayPool<byte>.Shared.Return(buffer);
+                transferencias.TryRemove(idTransferencia, out _);
             }
 
-            cronometro.Stop();
             long enviados = cantidad - restante;
-            string ip = resumen[..resumen.IndexOf(' ')];
+            bool completo = registroDescargas.Anotar(ip, rutaPublica, etag, inicio, inicio + enviados, longitud);
 
             if (restante > 0)
             {
                 Registrar(NivelRegistro.Advertencia,
-                    $"{ip} descarga interrumpida tras {UtilidadesRed.FormatearTamano(enviados)} de {UtilidadesRed.FormatearTamano(cantidad)}{motivo}");
+                    Textos.T($"{ip} descarga interrumpida tras", $"{ip} download interrupted after") +
+                    $" {UtilidadesRed.FormatearTamano(enviados)} / {UtilidadesRed.FormatearTamano(cantidad)}{motivo}");
                 return;
             }
 
             Interlocked.Increment(ref descargasCompletadas);
-            double segundos = Math.Max(cronometro.Elapsed.TotalSeconds, 0.001);
-            Registrar(NivelRegistro.Exito,
-                $"{ip} descarga completada: {UtilidadesRed.FormatearTamano(enviados)} en {segundos:0.0} s " +
-                $"({UtilidadesRed.FormatearTamano((long)(enviados / segundos))}/s)");
+            RegistrarFin(transferencia, Textos.T("descarga completada", "download completed"));
+            if (completo)
+            {
+                ComprobarTodoDescargado(rutaPublica);
+            }
         }
     }
+
+    private void RegistrarFin(Transferencia transferencia, string que) => Registrar(NivelRegistro.Exito,
+        $"{transferencia.Equipo} {que}: {transferencia.Nombre}, {UtilidadesRed.FormatearTamano(transferencia.Bytes)} " +
+        $"{Textos.T("en", "in")} {transferencia.Duracion.TotalSeconds:0.0} s ({UtilidadesRed.FormatearTamano(transferencia.Velocidad)}/s)");
 
     private enum ResultadoRango
     {
@@ -596,12 +773,15 @@ public sealed class ServidorArchivos : IAsyncDisposable
         return $"attachment; filename=\"{ascii}\"; filename*=UTF-8''{Uri.EscapeDataString(nombre)}";
     }
 
-    private static void AgregarCabecerasComunes(StringBuilder cabeceras, string tipoContenido, long longitudContenido)
+    private static void AgregarCabecerasComunes(StringBuilder cabeceras, string tipoContenido, long? longitudContenido)
     {
         cabeceras.Append("Server: ").Append(NombreServidor).Append("\r\n");
         cabeceras.Append("Date: ").Append(DateTime.UtcNow.ToString("R", CultureInfo.InvariantCulture)).Append("\r\n");
         cabeceras.Append("Content-Type: ").Append(tipoContenido).Append("\r\n");
-        cabeceras.Append(CultureInfo.InvariantCulture, $"Content-Length: {longitudContenido}\r\n");
+        if (longitudContenido != null)
+        {
+            cabeceras.Append(CultureInfo.InvariantCulture, $"Content-Length: {longitudContenido}\r\n");
+        }
         cabeceras.Append("Cache-Control: no-cache\r\n");
         cabeceras.Append("X-Content-Type-Options: nosniff\r\n");
         cabeceras.Append("Connection: close\r\n");

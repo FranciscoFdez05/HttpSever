@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using static HttpServer.Core.Textos;
 
 namespace HttpServer.UI;
 
@@ -46,8 +47,10 @@ internal sealed class QrForm : Form
             Location = new Point(20, 372),
             Size = new Size(300, 34),
             Text = soloEsteEquipo
-                ? "127.0.0.1 solo funciona en este equipo. Elige otra dirección para usar el móvil."
-                : "Escanéalo con la cámara del móvil, conectado a la misma red, y pulsa «Descargar archivo».",
+                ? T("127.0.0.1 solo funciona en este equipo. Elige otra dirección para usar el móvil.",
+                    "127.0.0.1 only works on this computer. Choose another address to use your phone.")
+                : T("Escanéalo con la cámara del móvil, conectado a la misma red, para abrir la página.",
+                    "Scan it with your phone camera, on the same network, to open the page."),
             TextAlign = ContentAlignment.MiddleCenter
         };
 
@@ -57,7 +60,7 @@ internal sealed class QrForm : Form
             Location = new Point(120, 416),
             Size = new Size(100, 27),
             TabIndex = 0,
-            Text = "Cerrar",
+            Text = T("Cerrar", "Close"),
             UseVisualStyleBackColor = true
         };
 
@@ -74,7 +77,7 @@ internal sealed class QrForm : Form
         ShowIcon = false;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.CenterParent;
-        Text = "Descargar con el móvil";
+        Text = T("Abrir en el móvil", "Open on your phone");
 
         ResumeLayout(false);
         PerformLayout();

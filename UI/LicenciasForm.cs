@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using HttpServer.Core;
+using static HttpServer.Core.Textos;
 
 namespace HttpServer.UI;
 
@@ -36,7 +37,7 @@ internal sealed class LicenciasForm : Form
             Location = new Point(528, 402),
             Size = new Size(100, 27),
             TabIndex = 0,
-            Text = "Cerrar",
+            Text = T("Cerrar", "Close"),
             UseVisualStyleBackColor = true
         };
 
@@ -53,7 +54,7 @@ internal sealed class LicenciasForm : Form
         ShowIcon = false;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.CenterParent;
-        Text = "Licencias";
+        Text = T("Licencias", "Licenses");
 
         ResumeLayout(false);
         PerformLayout();

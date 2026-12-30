@@ -1,54 +1,87 @@
 <p align="center">
-  <img src="Assets/logo.png" alt="HttpServer" width="128">
+	<a href="README.md"><img src="https://img.shields.io/badge/Espa%C3%B1ol-238636?style=for-the-badge" alt="Español (idioma actual)" /></a>
+	<a href="README.en.md"><img src="https://img.shields.io/badge/English-30363D?style=for-the-badge" alt="Read in English" /></a>
+</p>
+
+<p align="center">
+	<img src="Assets/logo.svg" alt="Logo de HttpServer" width="140" />
 </p>
 
 <h1 align="center">HttpServer</h1>
 
 <p align="center">
-  <a href="https://github.com/FranciscoFdez05/HttpSever/releases/latest"><img src="https://img.shields.io/github/v/release/FranciscoFdez05/HttpSever?label=versi%C3%B3n" alt="Última versión"></a>
-  <a href="https://github.com/FranciscoFdez05/HttpSever/actions/workflows/build.yml"><img src="https://github.com/FranciscoFdez05/HttpSever/actions/workflows/build.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10">
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4" alt="Windows 10 | 11">
-  <a href="LICENSE.txt"><img src="https://img.shields.io/badge/License-MIT-blue" alt="License: MIT"></a>
+	<a href="https://github.com/FranciscoFdez05/HttpSever/releases/latest"><img src="https://img.shields.io/badge/versi%C3%B3n-2.4.0-3DDC97" alt="Versión 2.4.0" /></a>
+	<a href="https://github.com/FranciscoFdez05/HttpSever/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/FranciscoFdez05/HttpSever/build.yml?branch=master&label=CI&logo=github" alt="Estado del CI" /></a>
+	<a href="LICENSE.txt"><img src="https://img.shields.io/badge/licencia-MIT-blue" alt="Licencia MIT" /></a>
 </p>
-
-HttpServer comparte un archivo con otros equipos de tu red local en un par de clics: eliges el archivo, pulsas «Iniciar servidor» y copias el comando de descarga (`wget`, `curl`, PowerShell…) o abres la URL en cualquier navegador. Es una aplicación de escritorio para Windows, sin configuración y con versión portable.
 
 <p align="center">
-  <img src="img/HttpServerPrincipal.png" alt="Ventana principal de HttpServer">
+	<img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4" alt="Windows 10 y 11" />
+	<img src="https://img.shields.io/badge/arquitectura-x64%20%7C%20x86%20%7C%20ARM64-6E7681" alt="Arquitecturas x64, x86 y ARM64" />
+	<img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10" />
 </p>
 
-## ✨ Características
+HttpServer comparte archivos y carpetas con otros equipos de tu red local. Eliges qué compartir, inicias el servidor y copias el comando de descarga (`wget`, `curl`, PowerShell…) o abres la página en cualquier navegador. Es una aplicación de escritorio para Windows, con versión portable y de línea de comandos, para quien necesita pasar archivos entre equipos sin instalar nada en el otro.
 
-- 📂 **Selección de archivo** con diálogo o arrastrando el archivo a la ventana.
-- 🚪 **Puerto configurable**, con aviso claro si está ocupado o reservado por Windows, o **automático**: busca uno libre a partir del `8888`.
-- 🌐 **Elección de la IP** de este equipo (Ethernet, Wi-Fi, VPN…), con las direcciones de red local primero.
-- 📋 **Comando de descarga listo para copiar** en varios formatos: `wget`, `curl`, PowerShell, `certutil` o solo la URL.
-- ⏯️ **Descargas reanudables** (`Range` / `206 Partial Content`): `wget -c` y `curl -C -` continúan donde se cortaron.
-- 🖥️ **Página web de descarga** al abrir `http://IP:puerto/` desde cualquier navegador (también en el móvil).
-- 📱 **Código QR** para descargar el archivo con el móvil escaneándolo con la cámara.
-- 📜 **Registro en tiempo real** con hora, nivel, peticiones, velocidad de transferencia y descargas interrumpidas; se puede copiar o guardar.
-- 📊 **Barra de estado** con descargas completadas, datos enviados y conexiones activas.
-- 💾 **Recuerda tus preferencias** (puerto, IP, herramienta y última carpeta).
+<p align="center">
+	<img src="Assets/preview.png" alt="Ventana principal de HttpServer" width="840" />
+</p>
 
-## 🖥️ Requisitos
+## ✨ Características ✨
 
-- Windows 10 u 11.
-- Las descargas de Releases ya incluyen .NET. Para compilar hace falta el SDK de .NET 10.
+- **Archivos y carpetas**, uno o varios a la vez: con el diálogo, arrastrándolos a la ventana o desde el botón derecho del Explorador.
+- **Descarga de todo en un ZIP**, generado al vuelo y sin archivos temporales.
+- **Comando listo para copiar** para `wget`, `curl`, PowerShell o `certutil`, o solo la URL.
+- **Página web de descarga** para cualquier navegador, también el del móvil, con **código QR** para abrirla.
+- **Clave opcional en el enlace**, para que solo descargue quien lo tenga completo.
+- **Parada automática** al descargarlo todo o pasado un tiempo.
+- **Recepción de archivos** desde el móvil u otro equipo, desactivada por defecto.
+- **Descargas reanudables** (`Range` / `206 Partial Content`) de los archivos sueltos.
+- **Hash SHA-256** para comprobar que la descarga ha llegado bien.
+- **Puerto manual o automático**, con aviso si está ocupado o reservado por Windows.
+- **Elección de la IP** de este equipo (Ethernet, Wi-Fi, VPN…), con las de red local primero.
+- **Progreso y velocidad** de cada transferencia, y totales de descargas, datos enviados y conexiones.
+- **Registro en tiempo real** con peticiones, velocidades y descargas interrumpidas; se puede copiar, guardar y limpiar.
+- **En español e inglés**, con aviso opcional de versiones nuevas. Recuerda tus preferencias.
 
-## ⚙️ Instalación
+## 🖥 Requisitos
 
-Descarga la **v2.3.0** (o cualquier otra versión desde [Releases](https://github.com/FranciscoFdez05/HttpSever/releases)):
+| Para | Necesitas |
+|---|---|
+| Usarlo | Windows 10 u 11. Las descargas ya incluyen .NET |
+| Descargar desde otro equipo | Un navegador, `wget`, `curl`, PowerShell o `certutil`, y estar en la misma red |
+| Compilarlo | SDK de .NET 10 o posterior |
+| Generar los instaladores | Además, [Inno Setup](https://jrsoftware.org/isdl.php) 6.3 o posterior |
+
+## 📦 Guía de instalación ⚙
+
+### Instalador
+
+1. Abre la [última versión](https://github.com/FranciscoFdez05/HttpSever/releases/latest).
+2. Descarga el archivo `setup` de tu arquitectura. La mayoría de los PC son x64.
+3. Ejecútalo. No necesita permisos de administrador, crea el acceso en el menú Inicio y añade **Compartir con HttpServer** al botón derecho del Explorador; esto último se puede desmarcar.
 
 | | 64 bits | 32 bits | ARM |
 |---|---|---|---|
-| **Instalador** | [x64](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/HttpServer-v2.3.0-win-x64-setup.exe) | [x86](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/HttpServer-v2.3.0-win-x86-setup.exe) | [ARM64](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/HttpServer-v2.3.0-win-arm64-setup.exe) |
-| **Portable** | [x64](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/HttpServer-v2.3.0-win-x64-portable.exe) | [x86](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/HttpServer-v2.3.0-win-x86-portable.exe) | [ARM64](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/HttpServer-v2.3.0-win-arm64-portable.exe) |
-| **Línea de comandos** | [x64](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/httpserver-cli-v2.3.0-win-x64.exe) | [x86](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/httpserver-cli-v2.3.0-win-x86.exe) | [ARM64](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/httpserver-cli-v2.3.0-win-arm64.exe) |
+| **Instalador** | `win-x64-setup.exe` | `win-x86-setup.exe` | `win-arm64-setup.exe` |
+| **Portable** | `win-x64-portable.exe` | `win-x86-portable.exe` | `win-arm64-portable.exe` |
+| **Línea de comandos** | `win-x64.exe` | `win-x86.exe` | `win-arm64.exe` |
 
-La mayoría de los PC son de 64 bits. El instalador crea el acceso en el menú Inicio y no necesita permisos de administrador; el portable es un único archivo que funciona sin instalar nada. Los hashes están en [SHA256SUMS](https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.3.0/SHA256SUMS).
+Los nombres completos empiezan por `HttpServer-X.Y.Z-` o, en la línea de comandos, por `httpserver-cli-X.Y.Z-`, donde `X.Y.Z` es la versión. El instalador x86 solo funciona en Windows de 32 bits.
 
-O ejecútalo desde el código:
+### Portable y línea de comandos
+
+Son un único archivo que se ejecuta sin instalar nada. Descárgalo de la misma página y ábrelo.
+
+### Verificar la descarga
+
+Compara el hash del archivo con el que aparece en `SHA256SUMS`, en la misma página:
+
+```powershell
+Get-FileHash .\HttpServer-X.Y.Z-win-x64-setup.exe
+```
+
+### Desde el código
 
 ```bash
 git clone https://github.com/FranciscoFdez05/HttpSever.git
@@ -56,17 +89,24 @@ cd HttpSever
 dotnet run --project HttpSever.csproj -c Release
 ```
 
-Para generar todos los archivos del release en `dist/` (requiere [Inno Setup](https://jrsoftware.org/isdl.php)), ejecuta `.\build.ps1`.
+Para generar en `dist/` los instaladores, los portables y la línea de comandos, ejecuta en PowerShell:
 
-## 📋 Uso
+```powershell
+.\build.ps1
+```
 
-1. Pulsa **Examinar…** (o arrastra un archivo a la ventana) para elegir qué compartir.
-2. Escribe el **puerto** (por defecto `8888`) o marca **Automático** para usar uno libre.
-3. Pulsa **Iniciar servidor**.
-4. Elige la **dirección** y la **herramienta** del equipo que va a descargar, y pulsa **Copiar**.
-5. Pega el comando en el otro equipo. También puedes abrir `http://IP:puerto/` en un navegador; **Abrir** te la muestra en el tuyo.
-6. Para descargarlo en el **móvil**, pulsa **QR**, escanea el código con la cámara y toca **Descargar archivo**. El móvil debe estar en la misma red.
-7. Pulsa **Detener servidor** cuando termines. Las descargas en curso se cancelan.
+## 📋 Guía de uso 🕹
+
+### Compartir archivos
+
+1. Pulsa **Examinar** para elegir archivos o una carpeta, o arrástralos a la ventana. Con el instalador también puedes usar **Compartir con HttpServer** en el botón derecho del Explorador; en Windows 11 está en «Mostrar más opciones».
+2. Escribe el **Puerto** o marca **Automático** para usar uno libre.
+3. Si quieres, marca **Clave en el enlace** y elige cuándo se detiene el servidor.
+4. Pulsa **Iniciar servidor**. La primera vez, Windows puede preguntar si permites el acceso a la red: acéptalo en **redes privadas**.
+5. Elige la **Dirección** y la **Herramienta** del equipo que va a descargar, y pulsa **Copiar**.
+6. Pega el comando en el otro equipo o abre la página en su navegador. **Abrir** te la muestra en el tuyo.
+7. Para el móvil, pulsa **QR** y escanea el código con la cámara. Debe estar en la misma red.
+8. Pulsa **Detener servidor** cuando termines. Las descargas en curso se cancelan.
 
 Ejemplos de comandos generados:
 
@@ -79,66 +119,102 @@ curl -fL -o 'informe.pdf' 'http://192.168.1.20:8888/informe.pdf'
 Invoke-WebRequest -Uri 'http://192.168.1.20:8888/informe.pdf' -OutFile 'informe.pdf'
 ```
 
+<p align="center">
+	<img src="Assets/web.png" alt="Página web de descarga de HttpServer" width="420" />
+</p>
+
+### Recibir archivos
+
+Marca **Guardar archivos en** antes de iniciar el servidor. La página mostrará un botón para enviar archivos a este equipo. También se pueden mandar desde una terminal; la dirección debe acabar en `/`:
+
+```bash
+curl -T foto.jpg 'http://192.168.1.20:8888/k7m2xw9qhd4r/'
+```
+
+Nunca se sobrescribe un archivo: si el nombre ya existe, se le añade un número. Al activar la recepción se marca también la clave.
+
+### Seguir las transferencias
+
+La pestaña **Transferencias** muestra el equipo, el progreso y la velocidad de cada una: `↑` es una descarga desde este equipo y `↓`, un archivo que estás recibiendo.
+
+<p align="center">
+	<img src="Assets/transfers.png" alt="Pestaña Transferencias de HttpServer con dos descargas y un envío en curso" width="840" />
+</p>
+
+### Ajustes
+
+| Ajuste | Por defecto | Qué hace |
+|---|---|---|
+| Puerto | `8888` | Puerto en el que escucha, de 1 a 65535 |
+| Automático | Desactivado | Busca un puerto libre a partir del 8888 |
+| Clave en el enlace | Desactivado | Añade a la dirección una clave aleatoria, distinta en cada inicio |
+| Detener al descargarlo todo | Desactivado | Para al descargarse el ZIP o todos los archivos |
+| Límite de tiempo | Sin límite | Para a los 5, 15 o 30 minutos, 1 hora o 4 horas; las descargas en curso terminan |
+| Guardar archivos en | Desactivado | Permite recibir archivos, en `Downloads\HttpServer` de tu usuario si no eliges otra carpeta |
+| Dirección | La de red local más probable | IP que aparece en el comando y en el QR |
+| Herramienta | `wget` | Formato del comando |
+| Opciones › Idioma | El de Windows | Español o inglés. La página web usa el del navegador de quien la visita |
+| Opciones › Avisar si hay una versión nueva | Activado | Consulta GitHub al abrir; no descarga ni instala nada |
+
+Se recuerdan entre ejecuciones, salvo la recepción de archivos, que siempre empieza desactivada.
+
 ### Línea de comandos
 
+En los ejemplos, `httpserver-cli` es el archivo descargado con el nombre acortado.
+
 ```powershell
-httpserver-cli informe.pdf                # usa el primer puerto libre desde el 8888
-httpserver-cli informe.pdf --puerto 9000
+httpserver-cli informe.pdf                  # usa el primer puerto libre desde el 8888
+httpserver-cli informe.pdf fotos --clave    # varios elementos, con clave en el enlace
+httpserver-cli fotos --una-vez --tiempo 30  # se detiene al descargarlo todo o a los 30 minutos
+httpserver-cli --recibir C:\Recibidos --clave
 ```
 
-Muestra las direcciones y los comandos de descarga. Pulsa **Ctrl+C** para detener el servidor.
+Muestra las direcciones, los comandos de descarga y el progreso. Con `--help` se ven todas las opciones. Pulsa **Ctrl+C** para detener el servidor.
 
-> [!NOTE]
-> La primera vez que inicies el servidor, Windows puede preguntar si permites el acceso a la red. Acepta en **redes privadas** para que otros equipos puedan conectarse.
+### Limitaciones
 
 > [!WARNING]
-> El servidor no tiene autenticación ni cifrado: cualquier equipo de la red que conozca la URL puede descargar el archivo mientras esté activo. Úsalo solo en redes de confianza y detenlo al terminar.
+> La conexión no va cifrada, y sin la clave cualquier equipo de la red que conozca la dirección puede descargar lo que compartas. Úsalo solo en redes de confianza y detenlo al terminar.
 
-## 🗂️ Estructura del proyecto
+- Solo usa IPv4.
+- El ZIP no se puede reanudar si se corta; los archivos sueltos, sí.
+- No se comparten los archivos ocultos o de sistema que haya dentro de las carpetas, ni los enlaces simbólicos.
+- Se pueden recibir archivos de hasta 4 GB; en la línea de comandos se cambia con `--max-mb`.
 
-```
-HttpSever/
-├── Program.cs                 Punto de entrada y gestión global de errores
-├── Core/                      Lógica independiente de la interfaz
-│   ├── ServidorArchivos.cs    Servidor HTTP/1.1 (GET, HEAD, Range, ETag…)
-│   ├── SolicitudHttp.cs       Lectura y validación de peticiones
-│   ├── PaginaIndice.cs        Página web de descarga
-│   ├── GeneradorComandos.cs   Comandos wget, curl, PowerShell, certutil
-│   ├── UtilidadesRed.cs       Detección de IPs locales y formato de tamaños
-│   ├── TiposMime.cs           Tipos de contenido por extensión
-│   ├── Licencias.cs           Licencias incrustadas en el ejecutable
-│   ├── Configuracion.cs       Preferencias en %AppData%\HttpServer
-│   └── RegistroEventArgs.cs   Eventos de registro
-├── Cli/                       Aplicación de línea de comandos (httpserver-cli)
-├── UI/
-│   ├── MainForm.cs            Ventana principal
-│   ├── MainForm.Designer.cs
-│   ├── QrForm.cs              Ventana con el código QR
-│   ├── LicenciasForm.cs       Ventana con las licencias
-│   ├── VistaQr.cs             Dibujo del código QR
-│   └── Recursos.cs            Carga del logo incrustado
-├── Assets/                    Logo (SVG fuente, PNG e ICO)
-├── installer/HttpServer.iss   Instalador (Inno Setup)
-├── build.ps1                  Genera los archivos del release en dist/
-└── tools/                     Logo y notas del release
-```
+### Problemas frecuentes
 
-El servidor (`Core/ServidorArchivos`) no depende de WinForms: informa mediante el evento `Registro` y expone estadísticas que la interfaz consulta.
+| Problema | Solución |
+|---|---|
+| El otro equipo no conecta | Permite HttpServer en el Firewall de Windows y comprueba que la **Dirección** elegida es la de la red que comparten |
+| El puerto está en uso o reservado | Elige otro o marca **Automático** |
+| La página responde «No encontrado» | Falta la clave: abre el enlace completo. Cambia cada vez que se inicia el servidor |
+| El QR no abre nada en el móvil | Elige una dirección que no sea `127.0.0.1` y conecta el móvil a la misma red |
+| La descarga se ha cortado | Reanúdala con `wget -c` o `curl -C -`. Se cortan solas tras 2 minutos sin actividad |
 
-## 🤝 Contribuir
+### Documentación
 
-Las contribuciones son bienvenidas:
+- [Documentación completa](DOCUMENTACION.md)
+- [Historial de cambios](CHANGELOG.md)
+
+## 🤝 Contribuciones 🤝
 
 1. Haz un fork del repositorio.
-2. Crea una rama (`git checkout -b feature/nueva-feature`).
-3. Haz commit de tus cambios (`git commit -m 'Añadir nueva feature'`).
-4. Sube la rama (`git push origin feature/nueva-feature`).
-5. Abre un Pull Request.
+2. Crea una rama: `git checkout -b feature/nueva-feature`.
+3. Haz tus cambios y comprueba que pasan las pruebas:
 
-## 📄 Licencia
+   ```bash
+   dotnet test tests/HttpServer.Tests.csproj
+   ```
 
-Distribuido bajo la licencia incluida en [LICENSE.txt](LICENSE.txt). Las de los componentes que incluye están en [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+4. Haz commit (`git commit -m "Añadir nueva feature"`) y sube la rama (`git push origin feature/nueva-feature`).
+5. Abre un Pull Request. El CI repite las pruebas y genera todos los archivos.
+
+Para publicar una versión se actualizan el número en `Directory.Build.props` y el `CHANGELOG.md`, y se sube la etiqueta `vX.Y.Z`. El CI crea el release en borrador y se publica a mano. Los detalles están en la [documentación](DOCUMENTACION.md#publicar-una-versión).
+
+## 📜 Licencia
+
+HttpServer se distribuye bajo la [licencia MIT](LICENSE.txt). Las licencias de los componentes que incluye (.NET y QRCoder) están en [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 ---
 
-**Developed with ❤️ by [Francisco](https://github.com/FranciscoFdez05)**
+<p align="center">Developed with ❤ by <a href="https://github.com/FranciscoFdez05">Francisco</a></p>

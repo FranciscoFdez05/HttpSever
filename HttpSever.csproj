@@ -27,10 +27,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- La aplicación de línea de comandos es otro proyecto. -->
-    <Compile Remove="Cli\**" />
-    <EmbeddedResource Remove="Cli\**" />
-    <None Remove="Cli\**" />
+    <!-- La línea de comandos y las pruebas son otros proyectos. -->
+    <Compile Remove="Cli\**;tests\**;dist\**" />
+    <EmbeddedResource Remove="Cli\**;tests\**;dist\**" />
+    <None Remove="Cli\**;tests\**;dist\**" />
   </ItemGroup>
 
   <ItemGroup>

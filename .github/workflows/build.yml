@@ -24,6 +24,9 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Ejecutar pruebas
+        run: dotnet test tests/HttpServer.Tests.csproj -c Release
+
       - name: Instalar Inno Setup
         run: choco install innosetup --yes --no-progress
 
@@ -39,14 +42,16 @@ jobs:
 
       - name: Preparar notas de la versión
         if: startsWith(github.ref, 'refs/tags/')
-        run: ./tools/NotasRelease.ps1 -Etiqueta $env:GITHUB_REF_NAME -Destino notas.md
+        run: |
+          ./tools/NotasRelease.ps1 -Etiqueta $env:GITHUB_REF_NAME -Destino notas.md
+          "VERSION=$($env:GITHUB_REF_NAME.TrimStart('v'))" >> $env:GITHUB_ENV
 
       # Queda en borrador: se publica a mano después de revisarla.
       - name: Crear borrador del release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          name: HttpServer ${{ github.ref_name }}
+          name: HttpServer ${{ env.VERSION }}
           body_path: notas.md
           draft: true
           fail_on_unmatched_files: true

@@ -2,7 +2,7 @@
 
   <!-- Datos comunes de la aplicación de escritorio y la de línea de comandos. -->
   <PropertyGroup>
-    <Version>2.3.0</Version>
+    <Version>2.4.0</Version>
     <Authors>FranciscoFdez05</Authors>
     <Company>FranciscoFdez05</Company>
     <Copyright>© 2026 FranciscoFdez05</Copyright>

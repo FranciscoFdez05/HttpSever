@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using HttpServer.Core;
+using static HttpServer.Core.Textos;
 
 namespace HttpServer.UI
 {
@@ -13,25 +14,37 @@ namespace HttpServer.UI
         private const int LineasARecortar = 1000;
         private const int IntentosPuertoAutomatico = 5;
 
-        private static readonly string Version =
-            Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0";
+        private static readonly Version VersionActual = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0);
+        private static readonly string Version = VersionActual.ToString(3);
+        private static readonly int[] LimitesMinutos = [0, 5, 15, 30, 60, 240];
 
         private readonly Configuracion configuracion;
         private ServidorArchivos? servidor;
-        private string? archivoSeleccionado;
+        private readonly SeleccionMultiple? receptor;
+        private readonly string[] rutasIniciales;
+        private readonly List<string> rutas = [];
+        private ContenidoCompartido? contenido;
+        private string claveSiguiente = OpcionesServidor.GenerarClave();
+        private string? versionNueva;
         private int puertoManual;
         private bool deteniendo;
         private bool cerrando;
         private bool avisoFirewallMostrado;
 
-        public MainForm()
+        public MainForm() : this([], null)
         {
-            InitializeComponent();
+        }
 
+        internal MainForm(string[] rutasIniciales, SeleccionMultiple? receptor)
+        {
+            this.rutasIniciales = rutasIniciales;
+            this.receptor = receptor;
             configuracion = Configuracion.Cargar();
+            Elegir(configuracion.Idioma);
+
+            InitializeComponent();
             Icon = Recursos.CargarIcono();
-            Text = $"HttpServer v{Version}";
-            statusVersion.Text = $"v{Version}";
+            Text = $"HttpServer {Version}";
 
             comboHerramienta.Items.AddRange(Enum.GetValues<TipoComando>().Cast<object>().ToArray());
             comboHerramienta.SelectedItem = configuracion.TipoComando;
@@ -40,27 +53,72 @@ namespace HttpServer.UI
                 comboHerramienta.SelectedIndex = 0;
             }
 
+            comboLimite.Items.AddRange(LimitesMinutos.Cast<object>().ToArray());
+            comboLimite.SelectedIndex = Math.Max(0, Array.IndexOf(LimitesMinutos, configuracion.LimiteMinutos));
+            checkClave.Checked = configuracion.UsarClave;
+            checkDetenerTrasDescarga.Checked = configuracion.DetenerTrasDescarga;
+            textBoxRecepcion.Text = configuracion.CarpetaRecepcion
+                ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "HttpServer");
+
             campoPuerto.Puerto = configuracion.Puerto;
             puertoManual = campoPuerto.Puerto;
             checkPuertoAutomatico.Checked = configuracion.PuertoAutomatico;
             CargarDirecciones(configuracion.UltimaDireccion);
 
-            ActualizarInterfaz();
+            AplicarIdioma();
+            menuActualizaciones.Checked = configuracion.BuscarActualizaciones;
         }
 
-        private void MainForm_Load(object? sender, EventArgs e)
+        private async void MainForm_Load(object? sender, EventArgs e)
         {
-            AgregarRegistro(NivelRegistro.Info, "Aplicación iniciada. Selecciona un archivo, elige el puerto y pulsa «Iniciar servidor».");
+            AgregarRegistro(NivelRegistro.Info, T(
+                "Aplicación iniciada. Elige qué compartir y pulsa «Iniciar servidor».",
+                "Application started. Choose what to share and click \"Start server\"."));
+
+            if (rutasIniciales.Length > 0)
+            {
+                SeleccionarRutas(rutasIniciales, agregar: false);
+            }
+
+            if (configuracion.BuscarActualizaciones)
+            {
+                _ = BuscarVersionNuevaAsync();
+            }
+
+            if (receptor != null)
+            {
+                await receptor.RecibirAsync(recibidas =>
+                {
+                    if (servidor == null && !IsDisposed)
+                    {
+                        SeleccionarRutas([.. recibidas.Where(Path.Exists)], agregar: true);
+                    }
+                });
+            }
         }
 
-        #region Selección de archivo
+        #region Selección de archivos
 
         private void btnExaminar_Click(object? sender, EventArgs e)
         {
+            menuAgregarArchivos.Enabled = menuAgregarCarpeta.Enabled = rutas.Count > 0;
+            menuExaminar.Show(btnExaminar, new Point(0, btnExaminar.Height));
+        }
+
+        private void menuElegirArchivos_Click(object? sender, EventArgs e) => ElegirArchivos(agregar: false);
+
+        private void menuAgregarArchivos_Click(object? sender, EventArgs e) => ElegirArchivos(agregar: true);
+
+        private void menuElegirCarpeta_Click(object? sender, EventArgs e) => ElegirCarpeta(agregar: false);
+
+        private void menuAgregarCarpeta_Click(object? sender, EventArgs e) => ElegirCarpeta(agregar: true);
+
+        private void ElegirArchivos(bool agregar)
+        {
             using OpenFileDialog dialogo = new()
             {
-                Title = "Selecciona el archivo que quieres compartir",
-                Multiselect = false,
+                Title = T("Selecciona los archivos que quieres compartir", "Select the files you want to share"),
+                Multiselect = true,
                 CheckFileExists = true
             };
 
@@ -71,54 +129,102 @@ namespace HttpServer.UI
 
             if (dialogo.ShowDialog(this) == DialogResult.OK)
             {
-                SeleccionarArchivo(dialogo.FileName);
+                SeleccionarRutas(dialogo.FileNames, agregar);
             }
+        }
+
+        private void ElegirCarpeta(bool agregar)
+        {
+            string? carpeta = PedirCarpeta(T("Selecciona la carpeta que quieres compartir", "Select the folder you want to share"), configuracion.UltimaCarpeta);
+            if (carpeta != null)
+            {
+                SeleccionarRutas([carpeta], agregar);
+            }
+        }
+
+        private string? PedirCarpeta(string titulo, string? inicial)
+        {
+            using FolderBrowserDialog dialogo = new() { Description = titulo, UseDescriptionForTitle = true };
+            if (!string.IsNullOrEmpty(inicial) && Directory.Exists(inicial))
+            {
+                dialogo.InitialDirectory = inicial;
+            }
+
+            return dialogo.ShowDialog(this) == DialogResult.OK ? dialogo.SelectedPath : null;
         }
 
         private void MainForm_DragEnter(object? sender, DragEventArgs e)
         {
-            e.Effect = servidor == null && ObtenerArchivoArrastrado(e) != null ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Effect = servidor == null && ObtenerRutasArrastradas(e).Length > 0 ? DragDropEffects.Copy : DragDropEffects.None;
         }
 
         private void MainForm_DragDrop(object? sender, DragEventArgs e)
         {
-            string? ruta = ObtenerArchivoArrastrado(e);
-            if (servidor == null && ruta != null)
+            string[] arrastradas = ObtenerRutasArrastradas(e);
+            if (servidor == null && arrastradas.Length > 0)
             {
-                SeleccionarArchivo(ruta);
+                SeleccionarRutas(arrastradas, agregar: false);
             }
         }
 
-        private static string? ObtenerArchivoArrastrado(DragEventArgs e) =>
-            e.Data?.GetData(DataFormats.FileDrop) is string[] { Length: 1 } rutas && File.Exists(rutas[0]) ? rutas[0] : null;
+        private static string[] ObtenerRutasArrastradas(DragEventArgs e) =>
+            e.Data?.GetData(DataFormats.FileDrop) is string[] arrastradas ? [.. arrastradas.Where(Path.Exists)] : [];
 
-        private void SeleccionarArchivo(string ruta)
+        private void SeleccionarRutas(string[] nuevas, bool agregar)
         {
-            FileInfo archivo;
-            long longitud;
+            if (nuevas.Length == 0)
+            {
+                return;
+            }
+
+            string[] todas = agregar ? [.. rutas, .. nuevas] : nuevas;
             try
             {
-                archivo = new FileInfo(ruta);
-                longitud = archivo.Length;
-            }
-            catch (FileNotFoundException)
-            {
-                AgregarRegistro(NivelRegistro.Error, $"El archivo no existe: {ruta}");
-                return;
+                contenido = new ContenidoCompartido(todas);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {
-                AgregarRegistro(NivelRegistro.Error, $"No se puede acceder al archivo: {ex.Message}");
+                AgregarRegistro(NivelRegistro.Error, T($"No se puede acceder a la selección: {ex.Message}", $"The selection cannot be accessed: {ex.Message}"));
                 return;
             }
 
-            archivoSeleccionado = archivo.FullName;
-            textBoxArchivo.Text = archivo.FullName;
-            configuracion.UltimaCarpeta = archivo.DirectoryName;
-
-            AgregarRegistro(NivelRegistro.Info, $"Archivo seleccionado: {archivo.Name} ({UtilidadesRed.FormatearTamano(longitud)})");
+            rutas.Clear();
+            rutas.AddRange(todas);
+            configuracion.UltimaCarpeta = Path.GetDirectoryName(rutas[^1]) ?? rutas[^1];
+            MostrarSeleccion();
+            AgregarRegistro(NivelRegistro.Info, T("Seleccionado: ", "Selected: ") + textBoxArchivo.Text);
             ActualizarComando();
             ActualizarInterfaz();
+        }
+
+        private void MostrarSeleccion()
+        {
+            textBoxArchivo.Text = contenido switch
+            {
+                null => string.Empty,
+                { Elementos: 1 } => rutas[0],
+                _ => T($"{contenido.Elementos} elementos: ", $"{contenido.Elementos} items: ") + string.Join(", ", rutas.Select(Path.GetFileName))
+            };
+        }
+
+        private void checkRecibir_CheckedChanged(object? sender, EventArgs e)
+        {
+            if (checkRecibir.Checked)
+            {
+                // Recibir archivos de cualquiera es más arriesgado que compartirlos: se propone usar clave.
+                checkClave.Checked = true;
+            }
+
+            ActualizarInterfaz();
+        }
+
+        private void btnCarpetaRecepcion_Click(object? sender, EventArgs e)
+        {
+            string? carpeta = PedirCarpeta(T("Selecciona dónde guardar los archivos recibidos", "Select where to save received files"), textBoxRecepcion.Text);
+            if (carpeta != null)
+            {
+                textBoxRecepcion.Text = carpeta;
+            }
         }
 
         #endregion
@@ -132,9 +238,9 @@ namespace HttpServer.UI
                 return;
             }
 
-            if (archivoSeleccionado == null || !File.Exists(archivoSeleccionado))
+            if (contenido == null && !checkRecibir.Checked)
             {
-                AgregarRegistro(NivelRegistro.Error, "Selecciona un archivo válido antes de iniciar el servidor.");
+                AgregarRegistro(NivelRegistro.Error, T("Elige qué compartir antes de iniciar el servidor.", "Choose what to share before starting the server."));
                 return;
             }
 
@@ -151,7 +257,7 @@ namespace HttpServer.UI
                 int puerto = campoPuerto.Puerto;
                 try
                 {
-                    nuevo = IniciarServidor(archivoSeleccionado, puerto);
+                    nuevo = IniciarServidor(puerto);
                 }
                 catch (SocketException) when (checkPuertoAutomatico.Checked && intento < IntentosPuertoAutomatico)
                 {
@@ -173,15 +279,27 @@ namespace HttpServer.UI
             if (!avisoFirewallMostrado)
             {
                 avisoFirewallMostrado = true;
-                AgregarRegistro(NivelRegistro.Info, "Si otro equipo no puede conectar, permite HttpServer en el Firewall de Windows (redes privadas).");
+                AgregarRegistro(NivelRegistro.Info, T(
+                    "Si otro equipo no puede conectar, permite HttpServer en el Firewall de Windows (redes privadas).",
+                    "If another computer cannot connect, allow HttpServer in Windows Firewall (private networks)."));
             }
         }
 
-        private ServidorArchivos IniciarServidor(string ruta, int puerto)
+        private ServidorArchivos IniciarServidor(int puerto)
         {
-            ServidorArchivos nuevo = new(ruta, puerto);
+            int minutos = comboLimite.SelectedItem is int valor ? valor : 0;
+            ServidorArchivos nuevo = new(new OpcionesServidor
+            {
+                Rutas = [.. rutas],
+                Puerto = puerto,
+                Clave = checkClave.Checked ? claveSiguiente : null,
+                CarpetaRecepcion = checkRecibir.Checked ? textBoxRecepcion.Text : null,
+                DetenerTrasDescarga = checkDetenerTrasDescarga.Checked && rutas.Count > 0,
+                LimiteTiempo = minutos > 0 ? TimeSpan.FromMinutes(minutos) : null
+            });
             nuevo.Registro += Servidor_Registro;
-            nuevo.Fallo += Servidor_Fallo;
+            nuevo.Fallo += Servidor_Fin;
+            nuevo.ParadaAutomatica += Servidor_Fin;
             try
             {
                 nuevo.Iniciar();
@@ -220,19 +338,18 @@ namespace HttpServer.UI
             catch (SocketException ex)
             {
                 // Se mantiene el puerto actual; si no sirve, el inicio mostrará el error.
-                AgregarRegistro(NivelRegistro.Advertencia, $"No se encontró un puerto libre: {ex.Message}");
+                AgregarRegistro(NivelRegistro.Advertencia, T($"No se encontró un puerto libre: {ex.Message}", $"No free port was found: {ex.Message}"));
             }
         }
 
         private static string DescribirErrorInicio(Exception ex, int puerto) => ex switch
         {
             SocketException { SocketErrorCode: SocketError.AddressAlreadyInUse } =>
-                $"El puerto {puerto} ya está en uso por otra aplicación. Elige otro o marca «Automático».",
+                T($"El puerto {puerto} ya está en uso por otra aplicación. Elige otro o marca «Automático».", $"Port {puerto} is already in use by another application. Choose another one or check \"Automatic\"."),
             SocketException { SocketErrorCode: SocketError.AccessDenied } =>
-                $"No hay permiso para usar el puerto {puerto} (puede estar reservado por Windows). Elige otro o marca «Automático».",
-            FileNotFoundException =>
-                "El archivo seleccionado ya no existe.",
-            _ => $"No se pudo iniciar el servidor: {ex.Message}"
+                T($"No hay permiso para usar el puerto {puerto} (puede estar reservado por Windows). Elige otro o marca «Automático».", $"Port {puerto} is not allowed (Windows may have reserved it). Choose another one or check \"Automatic\"."),
+            FileNotFoundException => ex.Message,
+            _ => T($"No se pudo iniciar el servidor: {ex.Message}", $"The server could not be started: {ex.Message}")
         };
 
         private async void btnDetener_Click(object? sender, EventArgs e)
@@ -256,16 +373,19 @@ namespace HttpServer.UI
             }
             catch (Exception ex)
             {
-                AgregarRegistro(NivelRegistro.Error, $"Error al detener el servidor: {ex.Message}");
+                AgregarRegistro(NivelRegistro.Error, T($"Error al detener el servidor: {ex.Message}", $"Error stopping the server: {ex.Message}"));
             }
             finally
             {
                 servidor.Registro -= Servidor_Registro;
-                servidor.Fallo -= Servidor_Fallo;
+                servidor.Fallo -= Servidor_Fin;
+                servidor.ParadaAutomatica -= Servidor_Fin;
                 timerEstadisticas.Stop();
                 ActualizarEstadisticas();
                 servidor = null;
                 deteniendo = false;
+                // Un enlace antiguo no debe servir la próxima vez.
+                claveSiguiente = OpcionesServidor.GenerarClave();
 
                 if (cerrando)
                 {
@@ -284,7 +404,7 @@ namespace HttpServer.UI
         /// </summary>
         internal void CerrarPuerto() => servidor?.CerrarPuerto();
 
-        private void Servidor_Fallo(object? sender, EventArgs e)
+        private void Servidor_Fin(object? sender, EventArgs e)
         {
             try
             {
@@ -323,14 +443,18 @@ namespace HttpServer.UI
 
         private void ActualizarEstadisticas()
         {
-            if (servidor == null)
-            {
-                return;
-            }
+            IReadOnlyList<Transferencia> transferencias = servidor?.Transferencias ?? [];
+            listaTransferencias.Mostrar(transferencias);
+            pestanaTransferencias.Text = T("Transferencias", "Transfers") + (transferencias.Count > 0 ? $" ({transferencias.Count})" : string.Empty);
 
-            statusDescargas.Text = $"Descargas: {servidor.DescargasCompletadas}";
-            statusEnviado.Text = $"Enviado: {UtilidadesRed.FormatearTamano(servidor.BytesEnviados)}";
-            statusConexiones.Text = $"Conexiones activas: {(servidor.Activo ? servidor.ConexionesActivas : 0)}";
+            statusDescargas.Text = $"{T("Descargas", "Downloads")}: {servidor?.DescargasCompletadas ?? 0}";
+            statusEnviado.Text = $"{T("Enviado", "Sent")}: {UtilidadesRed.FormatearTamano(servidor?.BytesEnviados ?? 0)}";
+            statusConexiones.Text = $"{T("Conexiones activas", "Active connections")}: {servidor?.ConexionesActivas ?? 0}";
+
+            if (servidor is { Activo: false } && !deteniendo)
+            {
+                (labelEstado.Text, labelEstado.ForeColor) = (T("Terminando descargas…", "Finishing downloads…"), Tema.EstadoTransicion);
+            }
         }
 
         #endregion
@@ -369,20 +493,21 @@ namespace HttpServer.UI
 
         private int PuertoActual => servidor?.Puerto ?? campoPuerto.Puerto;
 
+        private string? ClaveActual => servidor != null ? servidor.Clave : checkClave.Checked ? claveSiguiente : null;
+
         /// <summary>Dirección de la página de descarga.</summary>
-        private string UrlPagina => $"http://{HostSeleccionado}:{PuertoActual}/";
+        private string UrlPagina => GeneradorComandos.UrlPagina(HostSeleccionado, PuertoActual, ClaveActual);
 
         private void ActualizarComando()
         {
-            if (archivoSeleccionado == null || comboHerramienta.SelectedItem is not TipoComando tipo)
+            if (contenido == null || comboHerramienta.SelectedItem is not TipoComando tipo)
             {
                 textBoxComando.Text = string.Empty;
             }
             else
             {
-                string nombre = Path.GetFileName(archivoSeleccionado);
-                string url = GeneradorComandos.ConstruirUrl(HostSeleccionado, PuertoActual, nombre);
-                textBoxComando.Text = GeneradorComandos.Generar(tipo, url, nombre);
+                string url = GeneradorComandos.UrlDescarga(HostSeleccionado, PuertoActual, ClaveActual, contenido);
+                textBoxComando.Text = GeneradorComandos.Generar(tipo, url, contenido.NombreDescarga);
             }
 
             btnCopiar.Enabled = textBoxComando.TextLength > 0;
@@ -401,27 +526,29 @@ namespace HttpServer.UI
             }
             catch (ExternalException ex)
             {
-                AgregarRegistro(NivelRegistro.Error, $"No se pudo copiar al portapapeles: {ex.Message}");
+                AgregarRegistro(NivelRegistro.Error, T($"No se pudo copiar al portapapeles: {ex.Message}", $"Could not copy to the clipboard: {ex.Message}"));
                 return;
             }
 
-            btnCopiar.Text = "¡Copiado!";
+            btnCopiar.Text = T("¡Copiado!", "Copied!");
             await Task.Delay(1500);
             if (!IsDisposed)
             {
-                btnCopiar.Text = "Copiar";
+                btnCopiar.Text = T("Copiar", "Copy");
             }
         }
 
-        private void btnAbrir_Click(object? sender, EventArgs e)
+        private void btnAbrir_Click(object? sender, EventArgs e) => AbrirEnNavegador(UrlPagina);
+
+        private void AbrirEnNavegador(string url)
         {
             try
             {
-                Process.Start(new ProcessStartInfo(UrlPagina) { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
             }
             catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
             {
-                AgregarRegistro(NivelRegistro.Error, $"No se pudo abrir el navegador: {ex.Message}");
+                AgregarRegistro(NivelRegistro.Error, T($"No se pudo abrir el navegador: {ex.Message}", $"Could not open the browser: {ex.Message}"));
             }
         }
 
@@ -433,7 +560,7 @@ namespace HttpServer.UI
             }
 
             bool soloEsteEquipo = comboDireccion.SelectedItem is not DireccionLocal local || IPAddress.IsLoopback(local.Direccion);
-            using QrForm ventanaQr = new(UrlPagina, servidor.NombreArchivo, soloEsteEquipo);
+            using QrForm ventanaQr = new(UrlPagina, servidor.Contenido.Vacio ? T("Enviar archivos", "Send files") : servidor.Contenido.Nombre, soloEsteEquipo);
             ventanaQr.ShowDialog(this);
         }
 
@@ -501,7 +628,7 @@ namespace HttpServer.UI
             }
             catch (ExternalException ex)
             {
-                AgregarRegistro(NivelRegistro.Error, $"No se pudo copiar al portapapeles: {ex.Message}");
+                AgregarRegistro(NivelRegistro.Error, T($"No se pudo copiar al portapapeles: {ex.Message}", $"Could not copy to the clipboard: {ex.Message}"));
             }
         }
 
@@ -509,8 +636,8 @@ namespace HttpServer.UI
         {
             using SaveFileDialog dialogo = new()
             {
-                Title = "Guardar registro",
-                Filter = "Archivo de registro (*.log)|*.log|Texto (*.txt)|*.txt",
+                Title = T("Guardar registro", "Save log"),
+                Filter = T("Archivo de registro (*.log)|*.log|Texto (*.txt)|*.txt", "Log file (*.log)|*.log|Text (*.txt)|*.txt"),
                 FileName = $"HttpServer_{DateTime.Now:yyyyMMdd_HHmmss}.log"
             };
 
@@ -522,11 +649,11 @@ namespace HttpServer.UI
             try
             {
                 File.WriteAllText(dialogo.FileName, richTextBoxRegistro.Text);
-                AgregarRegistro(NivelRegistro.Info, $"Registro guardado en {dialogo.FileName}");
+                AgregarRegistro(NivelRegistro.Info, T($"Registro guardado en {dialogo.FileName}", $"Log saved to {dialogo.FileName}"));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                AgregarRegistro(NivelRegistro.Error, $"No se pudo guardar el registro: {ex.Message}");
+                AgregarRegistro(NivelRegistro.Error, T($"No se pudo guardar el registro: {ex.Message}", $"Could not save the log: {ex.Message}"));
             }
         }
 
@@ -534,33 +661,33 @@ namespace HttpServer.UI
 
         #endregion
 
-        private void statusLicencias_Click(object? sender, EventArgs e)
-        {
-            using LicenciasForm ventanaLicencias = new();
-            ventanaLicencias.ShowDialog(this);
-        }
-
         #region Estado de la interfaz
 
         private void ActualizarInterfaz()
         {
             bool activo = servidor != null;
 
-            btnIniciar.Enabled = !activo && !deteniendo && archivoSeleccionado != null;
+            btnIniciar.Enabled = !activo && !deteniendo && (contenido != null || checkRecibir.Checked);
             btnDetener.Enabled = activo && !deteniendo;
             btnExaminar.Enabled = !activo;
             campoPuerto.Enabled = !activo && !checkPuertoAutomatico.Checked;
             checkPuertoAutomatico.Enabled = !activo;
             AllowDrop = !activo;
+            checkClave.Enabled = !activo;
+            checkDetenerTrasDescarga.Enabled = !activo;
+            comboLimite.Enabled = !activo;
+            checkRecibir.Enabled = !activo;
+            btnCarpetaRecepcion.Enabled = !activo && checkRecibir.Checked;
+            textBoxRecepcion.Enabled = checkRecibir.Checked;
             btnAbrir.Enabled = activo && !deteniendo;
             btnQr.Enabled = activo && !deteniendo;
             btnCopiar.Enabled = textBoxComando.TextLength > 0;
 
             (labelEstado.Text, labelEstado.ForeColor) = (activo, deteniendo) switch
             {
-                (_, true) => ("Deteniendo…", Tema.EstadoTransicion),
-                (true, _) => ($"Activo · puerto {servidor!.Puerto}", Tema.EstadoActivo),
-                _ => ("Detenido", Tema.EstadoDetenido)
+                (_, true) => (T("Deteniendo…", "Stopping…"), Tema.EstadoTransicion),
+                (true, _) => (T($"Activo · puerto {servidor!.Puerto}", $"Running · port {servidor.Puerto}"), Tema.EstadoActivo),
+                _ => (T("Detenido", "Stopped"), Tema.EstadoDetenido)
             };
         }
 
@@ -572,6 +699,10 @@ namespace HttpServer.UI
             configuracion.PuertoAutomatico = checkPuertoAutomatico.Checked;
             configuracion.TipoComando = comboHerramienta.SelectedItem is TipoComando tipo ? tipo : TipoComando.Wget;
             configuracion.UltimaDireccion = (comboDireccion.SelectedItem as DireccionLocal)?.Direccion.ToString();
+            configuracion.UsarClave = checkClave.Checked;
+            configuracion.DetenerTrasDescarga = checkDetenerTrasDescarga.Checked;
+            configuracion.LimiteMinutos = comboLimite.SelectedItem is int minutos ? minutos : 0;
+            configuracion.CarpetaRecepcion = textBoxRecepcion.Text;
             configuracion.Guardar();
 
             if (servidor == null)

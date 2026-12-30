@@ -1,4 +1,5 @@
 using HttpServer.UI;
+using static HttpServer.Core.Textos;
 
 namespace HttpServer
 {
@@ -11,8 +12,16 @@ namespace HttpServer
         ///  The main entry point for the application.
         /// </summary>
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
+            // Con «Compartir con HttpServer», las rutas llegan como argumentos.
+            string[] rutas = [.. args.Where(Path.Exists).Select(Path.GetFullPath)];
+            SeleccionMultiple? receptor = null;
+            if (rutas.Length > 0 && SeleccionMultiple.Entregar(rutas, out receptor))
+            {
+                return;
+            }
+
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += (_, e) => MostrarErrorInesperado(e.Exception);
             AppDomain.CurrentDomain.UnhandledException += (_, e) =>
@@ -25,7 +34,7 @@ namespace HttpServer
             // To customize application configuration such as set high DPI settings or default font,
             // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
-            ventana = new MainForm();
+            ventana = new MainForm(rutas, receptor);
             try
             {
                 Application.Run(ventana);
@@ -33,6 +42,7 @@ namespace HttpServer
             finally
             {
                 ventana.CerrarPuerto();
+                receptor?.Dispose();
             }
         }
 
@@ -48,7 +58,7 @@ namespace HttpServer
             try
             {
                 MessageBox.Show(
-                    $"Se ha producido un error inesperado:{Environment.NewLine}{Environment.NewLine}{ex?.Message}",
+                    T("Se ha producido un error inesperado:", "An unexpected error occurred:") + $"{Environment.NewLine}{Environment.NewLine}{ex?.Message}",
                     "HttpServer",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);

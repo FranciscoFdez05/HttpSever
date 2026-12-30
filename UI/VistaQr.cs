@@ -26,7 +26,7 @@ internal sealed class VistaQr : Control
         TabStop = false;
         BackColor = Color.White;
         AccessibleRole = AccessibleRole.Graphic;
-        AccessibleName = $"Código QR de {contenido}";
+        AccessibleName = Core.Textos.T($"Código QR de {contenido}", $"QR code for {contenido}");
     }
 
     protected override void OnPaint(PaintEventArgs e)

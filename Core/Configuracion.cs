@@ -33,6 +33,20 @@ public sealed class Configuracion
 
     public string? UltimaCarpeta { get; set; }
 
+    public bool UsarClave { get; set; }
+
+    public bool DetenerTrasDescarga { get; set; }
+
+    /// <summary>Minutos tras los que se detiene el servidor; 0 para no limitarlo.</summary>
+    public int LimiteMinutos { get; set; }
+
+    public string? CarpetaRecepcion { get; set; }
+
+    /// <summary>"es", "en" o null para usar el idioma del sistema.</summary>
+    public string? Idioma { get; set; }
+
+    public bool BuscarActualizaciones { get; set; } = true;
+
     public static Configuracion Cargar()
     {
         try

@@ -23,12 +23,17 @@ public static class GeneradorComandos
         TipoComando.Curl => "curl (Linux/macOS)",
         TipoComando.PowerShell => "PowerShell (Windows)",
         TipoComando.Certutil => "certutil (Windows)",
-        TipoComando.Url => "Solo URL",
+        TipoComando.Url => Textos.T("Solo URL", "URL only"),
         _ => tipo.ToString()
     };
 
-    public static string ConstruirUrl(string host, int puerto, string nombreArchivo) =>
-        $"http://{host}:{puerto}/{Uri.EscapeDataString(nombreArchivo)}";
+    /// <summary>Dirección de la página de descarga.</summary>
+    public static string UrlPagina(string host, int puerto, string? clave) =>
+        clave == null ? $"http://{host}:{puerto}/" : $"http://{host}:{puerto}/{clave}/";
+
+    /// <summary>Dirección que lo descarga todo: el archivo o, si hay varios, un ZIP.</summary>
+    public static string UrlDescarga(string host, int puerto, string? clave, ContenidoCompartido contenido) =>
+        UrlPagina(host, puerto, clave) + (contenido.EsArchivoUnico ? Uri.EscapeDataString(contenido.Nombre) : "?zip");
 
     public static string Generar(TipoComando tipo, string url, string nombreArchivo) => tipo switch
     {

@@ -9,13 +9,15 @@ public sealed class SolicitudHttp
 {
     private static readonly byte[] FinCabeceras = "\r\n\r\n"u8.ToArray();
 
-    private SolicitudHttp(string metodo, string objetivo, string ruta, string version, Dictionary<string, string> cabeceras)
+    private SolicitudHttp(string metodo, string objetivo, string ruta, string consulta, string version, Dictionary<string, string> cabeceras, byte[] sobrante)
     {
         Metodo = metodo;
         Objetivo = objetivo;
         Ruta = ruta;
+        Consulta = consulta;
         Version = version;
         Cabeceras = cabeceras;
+        Sobrante = sobrante;
     }
 
     public string Metodo { get; }
@@ -26,7 +28,13 @@ public sealed class SolicitudHttp
     /// <summary>Ruta decodificada y sin query string.</summary>
     public string Ruta { get; }
 
+    /// <summary>Texto tras el <c>?</c>, sin decodificar; vacío si no hay.</summary>
+    public string Consulta { get; }
+
     public string Version { get; }
+
+    /// <summary>Primeros bytes del cuerpo, si llegaron junto con las cabeceras.</summary>
+    public byte[] Sobrante { get; }
 
     public IReadOnlyDictionary<string, string> Cabeceras { get; }
 
@@ -46,13 +54,13 @@ public sealed class SolicitudHttp
         {
             if (leidos == buffer.Length)
             {
-                throw new FormatException("Cabeceras demasiado grandes.");
+                throw new FormatException(Textos.T("cabeceras demasiado grandes", "headers too large"));
             }
 
             int n = await flujo.ReadAsync(buffer.AsMemory(leidos), cancelacion).ConfigureAwait(false);
             if (n == 0)
             {
-                return leidos == 0 ? null : throw new FormatException("Solicitud incompleta.");
+                return leidos == 0 ? null : throw new FormatException(Textos.T("solicitud incompleta", "incomplete request"));
             }
 
             leidos += n;
@@ -64,7 +72,7 @@ public sealed class SolicitudHttp
         string[] partes = lineas[0].Split(' ');
         if (partes.Length != 3 || !partes[2].StartsWith("HTTP/1.", StringComparison.Ordinal))
         {
-            throw new FormatException("Línea de petición no válida.");
+            throw new FormatException(Textos.T("línea de petición no válida", "malformed request line"));
         }
 
         Dictionary<string, string> cabeceras = new(StringComparer.OrdinalIgnoreCase);
@@ -81,9 +89,11 @@ public sealed class SolicitudHttp
 
         string objetivo = partes[1];
         string ruta = objetivo;
+        string consulta = string.Empty;
         int query = ruta.IndexOfAny(['?', '#']);
         if (query >= 0)
         {
+            consulta = ruta[query] == '?' ? ruta[(query + 1)..].Split('#')[0] : string.Empty;
             ruta = ruta[..query];
         }
 
@@ -93,6 +103,7 @@ public sealed class SolicitudHttp
             ruta = Uri.TryCreate(ruta, UriKind.Absolute, out Uri? uri) ? uri.AbsolutePath : "/";
         }
 
-        return new SolicitudHttp(partes[0].ToUpperInvariant(), objetivo, Uri.UnescapeDataString(ruta), partes[2], cabeceras);
+        return new SolicitudHttp(partes[0].ToUpperInvariant(), objetivo, Uri.UnescapeDataString(ruta), consulta, partes[2], cabeceras,
+            buffer[(fin + FinCabeceras.Length)..leidos]);
     }
 }
