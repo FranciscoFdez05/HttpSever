@@ -43,7 +43,7 @@ internal sealed class QrForm : Form
 
         Label labelAyuda = new()
         {
-            ForeColor = soloEsteEquipo ? Tema.RegistroAdvertencia : SystemColors.GrayText,
+            ForeColor = soloEsteEquipo ? Tema.Actual.Advertencia : Tema.Actual.TextoSecundario,
             Location = new Point(20, 372),
             Size = new Size(300, 34),
             Text = soloEsteEquipo
@@ -54,14 +54,13 @@ internal sealed class QrForm : Form
             TextAlign = ContentAlignment.MiddleCenter
         };
 
-        Button btnCerrar = new()
+        Boton btnCerrar = new()
         {
             DialogResult = DialogResult.Cancel,
             Location = new Point(120, 416),
-            Size = new Size(100, 27),
+            Size = new Size(100, 30),
             TabIndex = 0,
-            Text = T("Cerrar", "Close"),
-            UseVisualStyleBackColor = true
+            Text = T("Cerrar", "Close")
         };
 
         AutoScaleDimensions = new SizeF(7F, 15F);
@@ -81,5 +80,7 @@ internal sealed class QrForm : Form
 
         ResumeLayout(false);
         PerformLayout();
+        Tema.Aplicar(this);
+        textBoxUrl.BackColor = BackColor;
     }
 }

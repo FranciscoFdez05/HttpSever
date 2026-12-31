@@ -45,6 +45,9 @@ public sealed class Configuracion
     /// <summary>"es", "en" o null para usar el idioma del sistema.</summary>
     public string? Idioma { get; set; }
 
+    /// <summary>"claro", "oscuro" o null para usar el tema de Windows.</summary>
+    public string? Tema { get; set; }
+
     public bool BuscarActualizaciones { get; set; } = true;
 
     public static Configuracion Cargar()

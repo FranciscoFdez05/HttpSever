@@ -2,7 +2,7 @@
 
 [Leer en español](DOCUMENTACION.md) · [Back to the README](README.en.md)
 
-Covers how HttpServer 2.4.0 is built, how to configure it, and how to build, test and publish it. To install and use it, start with the [README](README.en.md).
+Covers how HttpServer 2.5.0 is built, how to configure it, and how to build, test and publish it. To install and use it, start with the [README](README.en.md).
 
 - [Architecture](#architecture)
 - [How it works](#how-it-works)
@@ -51,19 +51,23 @@ HttpSever/
 │   ├── TiposMime.cs                    Content type by extension
 │   ├── Configuracion.cs                Saved preferences
 │   ├── Textos.cs                       Spanish and English texts
-│   ├── Actualizaciones.cs              New version notice
+│   ├── Actualizaciones.cs              Checks for and downloads new versions
 │   └── Licencias.cs                    Licenses embedded in the executable
 ├── UI/                                 Desktop interface
 │   ├── MainForm.cs                     Main window
 │   ├── MainForm.Designer.cs            Window controls
 │   ├── MainForm.Idioma.cs              Texts, options menu and version notice
+│   ├── MainForm.Tema.cs                Light and dark theme button and menu
+│   ├── Actualizador.cs                 Installs the new version over the current one
 │   ├── ListaTransferencias.cs          Table of transfers in progress
 │   ├── SeleccionMultiple.cs            Gathers what was selected in File Explorer
 │   ├── QrForm.cs, VistaQr.cs           QR code window and drawing
 │   ├── LicenciasForm.cs                Licenses window
 │   ├── CampoPuerto.cs                  Port text field
 │   ├── Recursos.cs                     Embedded icon
-│   └── Tema.cs                         Status and log colors
+│   ├── ListaDesplegable.cs             Option list of the drop-downs
+│   ├── Controles.cs, DibujanteMenus.cs Buttons, fields, tabs and menus in the theme colors
+│   └── Tema.cs                         Colors of the light and dark themes
 ├── Cli/Program.cs                      Command-line app
 ├── tests/                              Automated tests
 ├── Assets/                             Logo (SVG, PNG and ICO) and documentation screenshots
@@ -138,9 +142,16 @@ The installer registers **Share with HttpServer** for files and folders. File Ex
 
 The app uses the Windows language: Spanish if it is Spanish, Catalan, Galician or Basque, and English otherwise. The web page follows the visitor's `Accept-Language` header.
 
-### New version notice
+### Updates
 
-When the desktop app opens, it checks the latest release with the GitHub API. If it is newer, the status bar shows a link. Nothing is downloaded or installed. The command line does not make this check.
+When the desktop app opens, it checks the latest release with the GitHub API. If it is newer, the status bar shows a link to update. Nothing is downloaded until you confirm. The command line does not make this check.
+
+The file is downloaded from the release to a temporary folder and used only if its size and SHA-256 hash match the ones GitHub publishes. The window then closes, and the server with it, and the update is installed:
+
+- **Installed**: the installer runs with `/SILENT` and `/REINICIAR=1`, which opens the app again. If it was installed for all users, Windows asks for administrator permission.
+- **Portable**: the downloaded version is opened with `--reemplazar <path> <process>`; it waits for the previous one to exit, takes its place and opens from there. The file keeps its name, even if it includes the previous version number.
+
+If the file is missing from the release or the portable's folder is not writable, the link opens the release page. For a version to be able to update to the next one, the release file names, `/REINICIAR` and `--reemplazar` must not change.
 
 ## HTTP protocol
 
@@ -200,6 +211,7 @@ The desktop app saves the preferences on exit to `%AppData%\HttpServer\configura
 | `LimiteMinutos` | `0` | `0` (no limit), `5`, `15`, `30`, `60` or `240` |
 | `CarpetaRecepcion` | `null` | Folder for received files; if not set, the user's `Downloads\HttpServer` |
 | `Idioma` | `null` | `"es"`, `"en"` or `null` to use the Windows one |
+| `Tema` | `null` | `"claro"` (light), `"oscuro"` (dark) or `null` to use the Windows one |
 | `BuscarActualizaciones` | `true` | Tell about new versions |
 
 Whether receiving is turned on is not saved: it has to be checked every time.
@@ -291,7 +303,7 @@ They start the server on free ports of this computer, with temporary folders tha
 |---|---|
 | `DescargaTests.cs` | Downloads, ranges, folders, ZIP, hashes, page language and invalid requests |
 | `ProteccionTests.cs` | Key, automatic stop and receiving files |
-| `UtilidadesTests.cs` | Version comparison, downloaded ranges, keys and commands |
+| `UtilidadesTests.cs` | Version comparison, update downloads, downloaded ranges, keys and commands |
 
 ## Publishing a version
 

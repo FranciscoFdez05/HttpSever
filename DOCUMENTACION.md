@@ -2,7 +2,7 @@
 
 [Read in English](DOCUMENTATION.en.md) · [Volver al README](README.md)
 
-Detalla cómo está hecho HttpServer 2.4.0, cómo se configura y cómo se compila, prueba y publica. Para instalarlo y usarlo, empieza por el [README](README.md).
+Detalla cómo está hecho HttpServer 2.5.0, cómo se configura y cómo se compila, prueba y publica. Para instalarlo y usarlo, empieza por el [README](README.md).
 
 - [Arquitectura](#arquitectura)
 - [Cómo funciona](#cómo-funciona)
@@ -51,19 +51,23 @@ HttpSever/
 │   ├── TiposMime.cs                    Tipo de contenido por extensión
 │   ├── Configuracion.cs                Preferencias guardadas
 │   ├── Textos.cs                       Textos en español e inglés
-│   ├── Actualizaciones.cs              Aviso de versiones nuevas
+│   ├── Actualizaciones.cs              Consulta y descarga de versiones nuevas
 │   └── Licencias.cs                    Licencias incrustadas en el ejecutable
 ├── UI/                                 Interfaz de escritorio
 │   ├── MainForm.cs                     Ventana principal
 │   ├── MainForm.Designer.cs            Controles de la ventana
 │   ├── MainForm.Idioma.cs              Textos, menú de opciones y aviso de versión
+│   ├── MainForm.Tema.cs                Botón y menú del tema claro u oscuro
+│   ├── Actualizador.cs                 Instala la versión nueva sobre la actual
 │   ├── ListaTransferencias.cs          Tabla de transferencias en curso
 │   ├── SeleccionMultiple.cs            Reúne lo elegido en el Explorador
 │   ├── QrForm.cs, VistaQr.cs           Ventana y dibujo del código QR
 │   ├── LicenciasForm.cs                Ventana con las licencias
 │   ├── CampoPuerto.cs                  Campo de texto para el puerto
 │   ├── Recursos.cs                     Icono incrustado
-│   └── Tema.cs                         Colores de estado y del registro
+│   ├── ListaDesplegable.cs             Lista de opciones de los desplegables
+│   ├── Controles.cs, DibujanteMenus.cs Botones, campos, pestañas y menús con los colores del tema
+│   └── Tema.cs                         Colores de los temas claro y oscuro
 ├── Cli/Program.cs                      Aplicación de línea de comandos
 ├── tests/                              Pruebas automáticas
 ├── Assets/                             Logo (SVG, PNG e ICO) y capturas de la documentación
@@ -138,9 +142,16 @@ El instalador registra **Compartir con HttpServer** para archivos y carpetas. El
 
 La aplicación usa el idioma de Windows: español si es español, catalán, gallego o euskera, e inglés en los demás casos. La página web sigue la cabecera `Accept-Language` del visitante.
 
-### Aviso de versiones nuevas
+### Actualizaciones
 
-Al abrir la aplicación de escritorio se consulta la última release en la API de GitHub. Si es más reciente, la barra de estado muestra un enlace. No se descarga ni instala nada. La línea de comandos no hace esta consulta.
+Al abrir la aplicación de escritorio se consulta la última release en la API de GitHub. Si es más reciente, la barra de estado muestra un enlace para actualizar. No se descarga nada hasta que lo confirmas. La línea de comandos no hace esta consulta.
+
+El archivo se descarga de la release en una carpeta temporal y solo se usa si su tamaño y su hash SHA-256 coinciden con los que publica GitHub. Después se cierra la ventana, y con ella el servidor, y se instala según el caso:
+
+- **Instalada**: se ejecuta el instalador con `/SILENT` y `/REINICIAR=1`, que vuelve a abrir la aplicación. Si se instaló para todos los usuarios, Windows pide permiso de administrador.
+- **Portable**: se abre la versión descargada con `--reemplazar <ruta> <proceso>`; espera a que termine la anterior, ocupa su lugar y se abre desde allí. El archivo conserva su nombre, aunque incluya el número de la versión anterior.
+
+Si falta el archivo en la release o no se puede escribir en la carpeta de la portable, el enlace abre la página de la versión. Para que una versión pueda actualizar a la siguiente no deben cambiar los nombres de los archivos de la release, `/REINICIAR` ni `--reemplazar`.
 
 ## Protocolo HTTP
 
@@ -200,6 +211,7 @@ La aplicación de escritorio guarda las preferencias al cerrarse en `%AppData%\H
 | `LimiteMinutos` | `0` | `0` (sin límite), `5`, `15`, `30`, `60` o `240` |
 | `CarpetaRecepcion` | `null` | Carpeta para lo recibido; sin valor, `Downloads\HttpServer` del usuario |
 | `Idioma` | `null` | `"es"`, `"en"` o `null` para usar el de Windows |
+| `Tema` | `null` | `"claro"`, `"oscuro"` o `null` para usar el de Windows |
 | `BuscarActualizaciones` | `true` | Avisar de versiones nuevas |
 
 Que la recepción esté activada no se guarda: hay que marcarla cada vez.
@@ -291,7 +303,7 @@ Inician el servidor en puertos libres de este equipo, con carpetas temporales qu
 |---|---|
 | `DescargaTests.cs` | Descargas, rangos, carpetas, ZIP, hashes, idioma de la página y peticiones no válidas |
 | `ProteccionTests.cs` | Clave, parada automática y recepción de archivos |
-| `UtilidadesTests.cs` | Comparación de versiones, tramos descargados, claves y comandos |
+| `UtilidadesTests.cs` | Comparación de versiones, descarga de actualizaciones, tramos descargados, claves y comandos |
 
 ## Publicar una versión
 

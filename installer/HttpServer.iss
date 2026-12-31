@@ -78,3 +78,11 @@ Name: "{autodesktop}\HttpServer"; Filename: "{app}\HttpServer.exe"; Tasks: deskt
 
 [Run]
 Filename: "{app}\HttpServer.exe"; Description: "{cm:LaunchProgram,HttpServer}"; Flags: nowait postinstall skipifsilent
+; La aplicación pasa /REINICIAR=1 al actualizarse sola; así una instalación silenciosa normal no la abre.
+Filename: "{app}\HttpServer.exe"; Flags: nowait runasoriginaluser skipifnotsilent; Check: Reiniciar
+
+[Code]
+function Reiniciar: Boolean;
+begin
+  Result := ExpandConstant('{param:REINICIAR|0}') = '1';
+end;

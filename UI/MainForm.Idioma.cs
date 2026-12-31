@@ -11,7 +11,7 @@ namespace HttpServer.UI
         {
             grupoConfiguracion.Text = T("Servidor", "Server");
             labelArchivo.Text = T("Archivos", "Files");
-            textBoxArchivo.PlaceholderText = T("Elige archivos o carpetas, o arrástralos a la ventana", "Choose files or folders, or drag them here");
+            textBoxArchivo.Ayuda = T("Elige archivos o carpetas, o arrástralos a la ventana", "Choose files or folders, or drag them here");
             btnExaminar.Text = T("Examinar ▾", "Browse ▾");
             menuElegirArchivos.Text = T("Elegir archivos…", "Choose files…");
             menuElegirCarpeta.Text = T("Elegir carpeta…", "Choose folder…");
@@ -63,6 +63,11 @@ namespace HttpServer.UI
             toolTip.SetToolTip(btnQr, T("Mostrar un código QR para abrir la página con el móvil", "Show a QR code to open the page on your phone"));
 
             statusOpciones.Text = T("Opciones", "Options");
+            menuTema.Text = T("Tema", "Theme");
+            menuTemaSistema.Text = T("El de Windows", "Same as Windows");
+            menuTemaClaro.Text = T("Claro", "Light");
+            menuTemaOscuro.Text = T("Oscuro", "Dark");
+            MostrarBotonTema();
             menuIdioma.Text = T("Idioma", "Language");
             menuIdiomaSistema.Text = T("El de Windows", "Same as Windows");
             menuActualizaciones.Text = T("Avisar si hay una versión nueva", "Tell me about new versions");
@@ -127,25 +132,129 @@ namespace HttpServer.UI
 
         private async Task BuscarVersionNuevaAsync()
         {
-            string? encontrada = await Actualizaciones.BuscarAsync(VersionActual);
+            VersionPublicada? encontrada = await Actualizaciones.BuscarAsync(VersionActual);
             if (encontrada != null && configuracion.BuscarActualizaciones && !IsDisposed)
             {
                 versionNueva = encontrada;
                 MostrarVersion();
+                AgregarRegistro(NivelRegistro.Info, T(
+                    $"Hay una versión nueva, la {encontrada.Numero}. Para actualizar, pulsa el enlace de la barra de estado.",
+                    $"A new version is available: {encontrada.Numero}. To update, click the link in the status bar."));
             }
         }
 
         private void MostrarVersion()
         {
             statusVersion.IsLink = versionNueva != null;
-            statusVersion.Text = versionNueva != null ? T($"Nueva versión {versionNueva}", $"New version {versionNueva}") : Version;
+            statusVersion.Text = versionNueva != null ? T($"Actualizar a la {versionNueva.Numero}", $"Update to {versionNueva.Numero}") : Version;
         }
 
-        private void statusVersion_Click(object? sender, EventArgs e)
+        private async void statusVersion_Click(object? sender, EventArgs e)
         {
-            if (versionNueva != null)
+            if (versionNueva is not VersionPublicada version || actualizando || cerrando)
             {
-                AbrirEnNavegador(Actualizaciones.UrlVersion(versionNueva));
+                return;
+            }
+
+            if (Actualizador.ArchivoPara(version) is not ArchivoPublicado archivo)
+            {
+                // Esta copia no se puede actualizar sola: se descarga desde la página.
+                AbrirEnNavegador(Actualizaciones.UrlVersion(version.Numero));
+                return;
+            }
+
+            if (!ConfirmarActualizacion(version, archivo))
+            {
+                return;
+            }
+
+            actualizando = true;
+            try
+            {
+                Actualizacion = await DescargarActualizacionAsync(version, archivo);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or TimeoutException or UnauthorizedAccessException)
+            {
+                AgregarRegistro(NivelRegistro.Error, T($"No se pudo descargar la actualización: {ex.Message}", $"Could not download the update: {ex.Message}"));
+                pestanas.SelectedTab = pestanaRegistro;
+            }
+            finally
+            {
+                actualizando = false;
+            }
+
+            if (Actualizacion != null)
+            {
+                // Program la pone en marcha cuando la ventana se ha cerrado del todo.
+                Close();
+            }
+        }
+
+        private bool ConfirmarActualizacion(VersionPublicada version, ArchivoPublicado archivo)
+        {
+            TaskDialogCommandLinkButton actualizar = new(
+                T("Actualizar ahora", "Update now"),
+                T($"Descarga {UtilidadesRed.FormatearTamano(archivo.Tamano)} y vuelve a abrir HttpServer.", $"Downloads {UtilidadesRed.FormatearTamano(archivo.Tamano)} and reopens HttpServer."));
+            TaskDialogCommandLinkButton novedades = new(T("Ver las novedades", "See what's new"), T("Abre la página de la versión en el navegador.", "Opens the release page in the browser."));
+            TaskDialogPage pagina = new()
+            {
+                Caption = "HttpServer",
+                Heading = T($"HttpServer {version.Numero} está disponible", $"HttpServer {version.Numero} is available"),
+                Text = T($"Tienes la versión {Version}.", $"You have version {Version}.") + (servidor == null ? string.Empty : T(
+                    " Al terminar la descarga, el servidor se detendrá y se cortarán las transferencias en curso.",
+                    " Once downloaded, the server will stop and transfers in progress will be cut off.")),
+                AllowCancel = true,
+                Buttons = { actualizar, novedades, TaskDialogButton.Cancel },
+                // Un Intro accidental no debe detener el servidor.
+                DefaultButton = TaskDialogButton.Cancel
+            };
+
+            TaskDialogButton elegido = TaskDialog.ShowDialog(this, pagina);
+            if (elegido == novedades)
+            {
+                AbrirEnNavegador(Actualizaciones.UrlVersion(version.Numero));
+            }
+            return elegido == actualizar;
+        }
+
+        /// <returns>El archivo descargado y verificado, o null si se ha cancelado.</returns>
+        private async Task<FileStream?> DescargarActualizacionAsync(VersionPublicada version, ArchivoPublicado archivo)
+        {
+            using CancellationTokenSource cancelacion = new();
+            TaskDialogProgressBar barra = new() { Maximum = 100 };
+            TaskDialogPage pagina = new()
+            {
+                Caption = "HttpServer",
+                Heading = T($"Descargando HttpServer {version.Numero}…", $"Downloading HttpServer {version.Numero}…"),
+                AllowCancel = true,
+                ProgressBar = barra,
+                Buttons = { new TaskDialogButton(T("Cancelar", "Cancel")) }
+            };
+
+            Progress<int> progreso = new(porcentaje =>
+            {
+                if (pagina.BoundDialog != null)
+                {
+                    barra.Value = porcentaje;
+                }
+            });
+            Task<FileStream>? descarga = null;
+            pagina.Created += async (_, _) =>
+            {
+                descarga = Actualizador.DescargarAsync(archivo, progreso, cancelacion.Token);
+                await Task.WhenAny(descarga);
+                pagina.BoundDialog?.Close();
+            };
+
+            TaskDialog.ShowDialog(this, pagina);
+            cancelacion.Cancel();
+            try
+            {
+                return descarga == null ? null : await descarga;
+            }
+            catch (OperationCanceledException)
+            {
+                return null;
             }
         }
     }

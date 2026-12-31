@@ -17,7 +17,7 @@ internal sealed class LicenciasForm : Form
         TextBox textBoxLicencias = new()
         {
             Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
-            BackColor = SystemColors.Window,
+            BorderStyle = BorderStyle.FixedSingle,
             Font = new Font("Consolas", 9F),
             Location = new Point(12, 12),
             // El límite por defecto (32 767 caracteres) cortaría el texto.
@@ -30,15 +30,14 @@ internal sealed class LicenciasForm : Form
             Text = Licencias.Texto
         };
 
-        Button btnCerrar = new()
+        Boton btnCerrar = new()
         {
             Anchor = AnchorStyles.Bottom | AnchorStyles.Right,
             DialogResult = DialogResult.Cancel,
-            Location = new Point(528, 402),
-            Size = new Size(100, 27),
+            Location = new Point(528, 400),
+            Size = new Size(100, 30),
             TabIndex = 0,
-            Text = T("Cerrar", "Close"),
-            UseVisualStyleBackColor = true
+            Text = T("Cerrar", "Close")
         };
 
         AutoScaleDimensions = new SizeF(7F, 15F);
@@ -58,5 +57,6 @@ internal sealed class LicenciasForm : Form
 
         ResumeLayout(false);
         PerformLayout();
+        Tema.Aplicar(this);
     }
 }

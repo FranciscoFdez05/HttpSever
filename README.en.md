@@ -10,7 +10,7 @@
 <h1 align="center">HttpServer</h1>
 
 <p align="center">
-	<a href="https://github.com/FranciscoFdez05/HttpSever/releases/latest"><img src="https://img.shields.io/badge/version-2.4.0-3DDC97" alt="Version 2.4.0" /></a>
+	<a href="https://github.com/FranciscoFdez05/HttpSever/releases/latest"><img src="https://img.shields.io/badge/version-2.5.0-3DDC97" alt="Version 2.5.0" /></a>
 	<a href="https://github.com/FranciscoFdez05/HttpSever/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/FranciscoFdez05/HttpSever/build.yml?branch=master&label=CI&logo=github" alt="CI status" /></a>
 	<a href="LICENSE.txt"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
 </p>
@@ -42,7 +42,8 @@ HttpServer shares files and folders with other computers on your local network. 
 - **Choice of this computer's IP** (Ethernet, Wi-Fi, VPN…), local network addresses first.
 - **Progress and speed** of every transfer, plus totals for downloads, data sent and connections.
 - **Live log** with requests, speeds and interrupted downloads; you can copy, save and clear it.
-- **In Spanish and English**, with optional notice of new versions. It remembers your preferences.
+- **Light and dark theme**, the Windows one or the one you choose.
+- **In Spanish and English**, with optional notice of new versions and updates from the window itself. It remembers your preferences.
 
 ## 🖥 Requirements
 
@@ -153,8 +154,9 @@ The **Transfers** tab shows the computer, progress and speed of each one: `↑` 
 | Save files to | Off | Allows receiving files, into `Downloads\HttpServer` in your user folder unless you choose another one |
 | Address | Most likely local network one | IP shown in the command and the QR code |
 | Tool | `wget` | Command format |
+| Options › Theme | Same as Windows | Light or dark. You can also switch it with the button at the top right |
 | Options › Language | Same as Windows | Spanish or English. The web page uses the visitor's browser language |
-| Options › Tell me about new versions | On | Checks GitHub on startup; it does not download or install anything |
+| Options › Tell me about new versions | On | Checks GitHub on startup. To update, click the link in the status bar; nothing is downloaded until you confirm |
 
 They are remembered between runs, except for receiving files, which always starts off.
 

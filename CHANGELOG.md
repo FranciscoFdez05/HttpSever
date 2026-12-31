@@ -2,6 +2,16 @@
 
 Todos los cambios relevantes de HttpServer se documentan en este archivo.
 
+## [2.5.0] - 2026-12-31
+
+### Cambiado
+- La ventana tiene un diseño nuevo, con tarjetas, botones y campos propios, y es algo más grande. El estado del servidor pasa a la parte de arriba. Los menús desplegables siguen el mismo estilo, con esquinas redondeadas y más espacio entre opciones.
+- Logo e icono nuevos: una «H» formada por una flecha de subida y otra de bajada.
+
+### Añadido
+- Actualización desde la propia ventana. Al pulsar el aviso de la barra de estado se descarga la versión nueva, se comprueba su hash SHA-256, se instala y se vuelve a abrir HttpServer. Funciona con el instalador y con la portable, y no se descarga nada hasta que lo confirmas. Sirve para las versiones siguientes: a la 2.5.0 hay que pasar descargándola a mano, porque la 2.4.0 solo avisa.
+- Tema claro y oscuro. Se cambia con el botón de arriba a la derecha o en «Opciones» > «Tema», y se recuerda. Mientras no elijas uno, se usa el de Windows.
+
 ## [2.4.0] - 2026-12-30
 
 ### Cambiado

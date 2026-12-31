@@ -14,6 +14,12 @@ namespace HttpServer
         [STAThread]
         static void Main(string[] args)
         {
+            // La portable recién descargada se copia sobre la anterior antes de abrirse.
+            if (Actualizador.Reemplazar(args))
+            {
+                return;
+            }
+
             // Con «Compartir con HttpServer», las rutas llegan como argumentos.
             string[] rutas = [.. args.Where(Path.Exists).Select(Path.GetFullPath)];
             SeleccionMultiple? receptor = null;
@@ -43,6 +49,15 @@ namespace HttpServer
             {
                 ventana.CerrarPuerto();
                 receptor?.Dispose();
+            }
+
+            if (ventana.Actualizacion is FileStream actualizacion)
+            {
+                // Se cierra después de ponerla en marcha: hasta entonces nadie puede cambiar el archivo.
+                using (actualizacion)
+                {
+                    Actualizador.Iniciar(actualizacion.Name);
+                }
             }
         }
 

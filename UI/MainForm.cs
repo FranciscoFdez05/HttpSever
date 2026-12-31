@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using HttpServer.Core;
+using Microsoft.Win32;
 using static HttpServer.Core.Textos;
 
 namespace HttpServer.UI
@@ -25,11 +26,15 @@ namespace HttpServer.UI
         private readonly List<string> rutas = [];
         private ContenidoCompartido? contenido;
         private string claveSiguiente = OpcionesServidor.GenerarClave();
-        private string? versionNueva;
+        private VersionPublicada? versionNueva;
+        private bool actualizando;
         private int puertoManual;
         private bool deteniendo;
         private bool cerrando;
         private bool avisoFirewallMostrado;
+
+        /// <summary>Actualización descargada que hay que instalar al cerrar la ventana.</summary>
+        internal FileStream? Actualizacion { get; private set; }
 
         public MainForm() : this([], null)
         {
@@ -41,8 +46,12 @@ namespace HttpServer.UI
             this.receptor = receptor;
             configuracion = Configuracion.Cargar();
             Elegir(configuracion.Idioma);
+            Tema.Elegir(configuracion.Tema);
 
             InitializeComponent();
+            DibujanteMenus.Preparar(menuExaminar);
+            DibujanteMenus.Preparar(menuRegistro);
+            DibujanteMenus.Preparar((ToolStripDropDownMenu)statusOpciones.DropDown);
             Icon = Recursos.CargarIcono();
             Text = $"HttpServer {Version}";
 
@@ -67,6 +76,9 @@ namespace HttpServer.UI
 
             AplicarIdioma();
             menuActualizaciones.Checked = configuracion.BuscarActualizaciones;
+            AplicarTema();
+            SystemEvents.UserPreferenceChanged += Sistema_PreferenciasCambiadas;
+            Disposed += (_, _) => SystemEvents.UserPreferenceChanged -= Sistema_PreferenciasCambiadas;
         }
 
         private async void MainForm_Load(object? sender, EventArgs e)
@@ -80,6 +92,7 @@ namespace HttpServer.UI
                 SeleccionarRutas(rutasIniciales, agregar: false);
             }
 
+            _ = Task.Run(Actualizador.Limpiar);
             if (configuracion.BuscarActualizaciones)
             {
                 _ = BuscarVersionNuevaAsync();
@@ -102,7 +115,7 @@ namespace HttpServer.UI
         private void btnExaminar_Click(object? sender, EventArgs e)
         {
             menuAgregarArchivos.Enabled = menuAgregarCarpeta.Enabled = rutas.Count > 0;
-            menuExaminar.Show(btnExaminar, new Point(0, btnExaminar.Height));
+            menuExaminar.Show(btnExaminar, new Point(0, btnExaminar.Height + LogicalToDeviceUnits(4)));
         }
 
         private void menuElegirArchivos_Click(object? sender, EventArgs e) => ElegirArchivos(agregar: false);
@@ -453,7 +466,7 @@ namespace HttpServer.UI
 
             if (servidor is { Activo: false } && !deteniendo)
             {
-                (labelEstado.Text, labelEstado.ForeColor) = (T("Terminando descargas…", "Finishing downloads…"), Tema.EstadoTransicion);
+                (labelEstado.Text, labelEstado.ForeColor) = (T("Terminando descargas…", "Finishing downloads…"), Tema.Actual.Advertencia);
             }
         }
 
@@ -575,17 +588,17 @@ namespace HttpServer.UI
 
             (string etiqueta, Color color) = nivel switch
             {
-                NivelRegistro.Peticion => ("HTTP ", Tema.RegistroPeticion),
-                NivelRegistro.Exito => ("OK   ", Tema.RegistroExito),
-                NivelRegistro.Advertencia => ("WARN ", Tema.RegistroAdvertencia),
-                NivelRegistro.Error => ("ERROR", Tema.RegistroError),
-                _ => ("INFO ", Tema.RegistroInfo)
+                NivelRegistro.Peticion => ("HTTP ", Tema.Actual.Peticion),
+                NivelRegistro.Exito => ("OK   ", Tema.Actual.Exito),
+                NivelRegistro.Advertencia => ("WARN ", Tema.Actual.Advertencia),
+                NivelRegistro.Error => ("ERROR", Tema.Actual.Error),
+                _ => ("INFO ", Tema.Actual.Info)
             };
 
             // Solo la etiqueta va en color; el mensaje se tiñe únicamente en avisos y errores.
-            Color colorMensaje = nivel is NivelRegistro.Advertencia or NivelRegistro.Error ? color : Tema.RegistroTexto;
+            Color colorMensaje = nivel is NivelRegistro.Advertencia or NivelRegistro.Error ? color : Tema.Actual.Texto;
 
-            AnexarTexto(rtb, $"{fecha ?? DateTime.Now:HH:mm:ss}  ", Tema.RegistroFecha);
+            AnexarTexto(rtb, $"{fecha ?? DateTime.Now:HH:mm:ss}  ", Tema.Actual.TextoSecundario);
             AnexarTexto(rtb, $"{etiqueta}  ", color);
             AnexarTexto(rtb, mensaje + Environment.NewLine, colorMensaje);
             rtb.ScrollToCaret();
@@ -678,16 +691,16 @@ namespace HttpServer.UI
             comboLimite.Enabled = !activo;
             checkRecibir.Enabled = !activo;
             btnCarpetaRecepcion.Enabled = !activo && checkRecibir.Checked;
-            textBoxRecepcion.Enabled = checkRecibir.Checked;
+            textBoxRecepcion.ForeColor = checkRecibir.Checked ? Tema.Actual.Texto : Tema.Actual.TextoDesactivado;
             btnAbrir.Enabled = activo && !deteniendo;
             btnQr.Enabled = activo && !deteniendo;
             btnCopiar.Enabled = textBoxComando.TextLength > 0;
 
             (labelEstado.Text, labelEstado.ForeColor) = (activo, deteniendo) switch
             {
-                (_, true) => (T("Deteniendo…", "Stopping…"), Tema.EstadoTransicion),
-                (true, _) => (T($"Activo · puerto {servidor!.Puerto}", $"Running · port {servidor.Puerto}"), Tema.EstadoActivo),
-                _ => (T("Detenido", "Stopped"), Tema.EstadoDetenido)
+                (_, true) => (T("Deteniendo…", "Stopping…"), Tema.Actual.Advertencia),
+                (true, _) => (T($"Activo · puerto {servidor!.Puerto}", $"Running · port {servidor.Puerto}"), Tema.Actual.Exito),
+                _ => (T("Detenido", "Stopped"), Tema.Actual.TextoSecundario)
             };
         }
 

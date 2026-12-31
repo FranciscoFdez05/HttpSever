@@ -10,7 +10,7 @@
 <h1 align="center">HttpServer</h1>
 
 <p align="center">
-	<a href="https://github.com/FranciscoFdez05/HttpSever/releases/latest"><img src="https://img.shields.io/badge/versi%C3%B3n-2.4.0-3DDC97" alt="Versión 2.4.0" /></a>
+	<a href="https://github.com/FranciscoFdez05/HttpSever/releases/latest"><img src="https://img.shields.io/badge/versi%C3%B3n-2.5.0-3DDC97" alt="Versión 2.5.0" /></a>
 	<a href="https://github.com/FranciscoFdez05/HttpSever/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/FranciscoFdez05/HttpSever/build.yml?branch=master&label=CI&logo=github" alt="Estado del CI" /></a>
 	<a href="LICENSE.txt"><img src="https://img.shields.io/badge/licencia-MIT-blue" alt="Licencia MIT" /></a>
 </p>
@@ -42,7 +42,8 @@ HttpServer comparte archivos y carpetas con otros equipos de tu red local. Elige
 - **Elección de la IP** de este equipo (Ethernet, Wi-Fi, VPN…), con las de red local primero.
 - **Progreso y velocidad** de cada transferencia, y totales de descargas, datos enviados y conexiones.
 - **Registro en tiempo real** con peticiones, velocidades y descargas interrumpidas; se puede copiar, guardar y limpiar.
-- **En español e inglés**, con aviso opcional de versiones nuevas. Recuerda tus preferencias.
+- **Tema claro y oscuro**, el de Windows o el que elijas.
+- **En español e inglés**, con aviso opcional de versiones nuevas y actualización desde la propia ventana. Recuerda tus preferencias.
 
 ## 🖥 Requisitos
 
@@ -153,8 +154,9 @@ La pestaña **Transferencias** muestra el equipo, el progreso y la velocidad de 
 | Guardar archivos en | Desactivado | Permite recibir archivos, en `Downloads\HttpServer` de tu usuario si no eliges otra carpeta |
 | Dirección | La de red local más probable | IP que aparece en el comando y en el QR |
 | Herramienta | `wget` | Formato del comando |
+| Opciones › Tema | El de Windows | Claro u oscuro. También se cambia con el botón de arriba a la derecha |
 | Opciones › Idioma | El de Windows | Español o inglés. La página web usa el del navegador de quien la visita |
-| Opciones › Avisar si hay una versión nueva | Activado | Consulta GitHub al abrir; no descarga ni instala nada |
+| Opciones › Avisar si hay una versión nueva | Activado | Consulta GitHub al abrir. Para actualizar, pulsa el enlace de la barra de estado; no se descarga nada hasta que lo confirmas |
 
 Se recuerdan entre ejecuciones, salvo la recepción de archivos, que siempre empieza desactivada.
 

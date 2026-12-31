@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using HttpServer.Core;
 using Xunit;
 
@@ -39,6 +41,62 @@ public sealed class UtilidadesTests
     [InlineData(null, null)]
     public void DetectaVersionesNuevas(string? etiqueta, string? esperado) =>
         Assert.Equal(esperado, Actualizaciones.VersionNueva(etiqueta, new Version(2, 4, 0, 0)));
+
+    [Fact]
+    public void SoloAceptaArchivosConHashYDelRepositorio()
+    {
+        const string Base = "https://github.com/FranciscoFdez05/HttpSever/releases/download/v2.5.0/";
+        string json = $$"""
+            {"tag_name":"v2.5.0","assets":[
+              {"name":"bueno.exe","size":3,"digest":"sha256:abc","browser_download_url":"{{Base}}bueno.exe"},
+              {"name":"sinhash.exe","size":3,"digest":null,"browser_download_url":"{{Base}}sinhash.exe"},
+              {"name":"ajeno.exe","size":3,"digest":"sha256:abc","browser_download_url":"https://ejemplo.com/ajeno.exe"}]}
+            """;
+
+        VersionPublicada version = Actualizaciones.Interpretar(json, new Version(2, 4, 0, 0))!;
+        Assert.Equal("2.5.0", version.Numero);
+        Assert.Equal("abc", Assert.Single(version.Archivos).Sha256);
+        Assert.NotNull(version.Archivo("bueno.exe"));
+        Assert.Null(Actualizaciones.Interpretar(json, new Version(2, 5, 0, 0)));
+    }
+
+    [Theory]
+    [InlineData("nueva", "nueva", true)]
+    [InlineData("otra!", "nueva", false)]
+    [InlineData("nue", "nueva", false)]
+    [InlineData("nueva y más larga", "nueva", false)]
+    public async Task SoloConservaLaActualizacionSiCoincideConLaPublicada(string recibido, string publicado, bool valida)
+    {
+        byte[] esperado = Encoding.UTF8.GetBytes(publicado);
+        ArchivoPublicado archivo = new("a.exe", new Uri("https://github.com/a.exe"), esperado.Length, Convert.ToHexStringLower(SHA256.HashData(esperado)));
+        string carpeta = Directory.CreateTempSubdirectory().FullName;
+        string destino = Path.Combine(carpeta, archivo.Nombre);
+        try
+        {
+            using CanalFijo canal = new(recibido);
+            if (valida)
+            {
+                using FileStream descargado = await Actualizaciones.DescargarAsync(archivo, destino, canal: canal);
+                Assert.Throws<IOException>(() => File.WriteAllText(destino, "cambiado"));
+                Assert.Equal(publicado, File.ReadAllText(destino));
+            }
+            else
+            {
+                await Assert.ThrowsAsync<InvalidDataException>(() => Actualizaciones.DescargarAsync(archivo, destino, canal: canal));
+                Assert.False(File.Exists(destino));
+            }
+        }
+        finally
+        {
+            Directory.Delete(carpeta, recursive: true);
+        }
+    }
+
+    private sealed class CanalFijo(string contenido) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage { Content = new StringContent(contenido) });
+    }
 
     [Fact]
     public void UneLosTramosDescargados()

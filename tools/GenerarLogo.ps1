@@ -40,36 +40,36 @@ function New-LogoBitmap([int]$size) {
         $s = $size / 256.0
         $g.ScaleTransform($s, $s)
 
-        # Fondo: cuadrado redondeado con degradado azul -> cian
+        # Fondo: cuadrado redondeado azul noche con un borde fino
         $fondo = New-RoundedRectPath 8 8 240 240 56
         $degradado = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
-            [System.Drawing.PointF]::new(8, 8), [System.Drawing.PointF]::new(248, 248),
-            [System.Drawing.ColorTranslator]::FromHtml('#2563EB'),
-            [System.Drawing.ColorTranslator]::FromHtml('#06B6D4'))
+            [System.Drawing.PointF]::new(128, 7), [System.Drawing.PointF]::new(128, 249),
+            [System.Drawing.ColorTranslator]::FromHtml('#1E293B'),
+            [System.Drawing.ColorTranslator]::FromHtml('#0B1220'))
         $g.FillPath($degradado, $fondo)
+        $borde = [System.Drawing.Pen]::new([System.Drawing.ColorTranslator]::FromHtml('#3B4A60'), 4)
+        $g.DrawPath($borde, (New-RoundedRectPath 10 10 236 236 54))
 
-        $blanco = [System.Drawing.Brushes]::White
+        # En los tamaños pequeños el trazo ocupa dos píxeles justos; más fino se vería gris
+        $grosor = if ($size -le 20) { 512 / $size } else { 23 }
 
-        # Flecha de descarga
-        $flecha = [System.Drawing.Drawing2D.GraphicsPath]::new()
-        $flecha.AddPolygon([System.Drawing.PointF[]]@(
-            [System.Drawing.PointF]::new(110, 56), [System.Drawing.PointF]::new(146, 56),
-            [System.Drawing.PointF]::new(146, 124), [System.Drawing.PointF]::new(180, 124),
-            [System.Drawing.PointF]::new(128, 178), [System.Drawing.PointF]::new(76, 124),
-            [System.Drawing.PointF]::new(110, 124)))
-        $g.FillPath($blanco, $flecha)
-        $bordeFlecha = [System.Drawing.Pen]::new([System.Drawing.Color]::White, 8)
-        $bordeFlecha.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
-        $g.DrawPath($bordeFlecha, $flecha)
+        # Puente de la «H»
+        $puente = [System.Drawing.Pen]::new([System.Drawing.ColorTranslator]::FromHtml('#2DD4BF'), $grosor)
+        $g.DrawLine($puente, 80, 128, 176, 128)
 
-        # Bandeja
-        $bandeja = [System.Drawing.Pen]::new([System.Drawing.Color]::White, 22)
-        $bandeja.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-        $bandeja.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-        $bandeja.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
-        $g.DrawLines($bandeja, [System.Drawing.PointF[]]@(
-            [System.Drawing.PointF]::new(64, 160), [System.Drawing.PointF]::new(64, 200),
-            [System.Drawing.PointF]::new(192, 200), [System.Drawing.PointF]::new(192, 160)))
+        # Flechas de subida y de bajada, que son los dos trazos verticales de la «H»
+        $trazo = [System.Drawing.Pen]::new([System.Drawing.Color]::White, $grosor)
+        $trazo.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+        $trazo.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+        $trazo.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
+        $g.DrawLine($trazo, 80, 194, 80, 62)
+        $g.DrawLines($trazo, [System.Drawing.PointF[]]@(
+            [System.Drawing.PointF]::new(52, 90), [System.Drawing.PointF]::new(80, 62),
+            [System.Drawing.PointF]::new(108, 90)))
+        $g.DrawLine($trazo, 176, 62, 176, 194)
+        $g.DrawLines($trazo, [System.Drawing.PointF[]]@(
+            [System.Drawing.PointF]::new(148, 166), [System.Drawing.PointF]::new(176, 194),
+            [System.Drawing.PointF]::new(204, 166)))
     }
     finally {
         $g.Dispose()
